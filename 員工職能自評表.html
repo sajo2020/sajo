@@ -614,7 +614,7 @@
     if (!nextStage){
       items.push({ html:"<b>值班負責人（L3）訓練</b><span>積分已達儲備幹部，下一步練全場分配、品質確認、客訴初步處理與閉店結清，通過值班驗收後另有值班加給。</span>", gain:"" });
     }
-    cands.slice(0, 3).forEach(function(c){
+    cands.slice(0, 4).forEach(function(c){
       var reaches = nextStage && c.gain >= gap && gap > 0;
       var verb = c.from === 0 ? "開始學" : (c.from === 1 ? "練到能獨立" : "練到能教新人");
       var note = reaches
