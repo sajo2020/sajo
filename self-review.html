@@ -363,7 +363,7 @@
       <div class="stat"><div class="v" id="statBonus">$0</div><div class="k">技能加給試算（每月）</div></div>
       <div class="stat wide"><div class="v" id="statSalary">$31,000</div><div class="k">公式月薪試算（基本薪資＋技能加給）</div></div>
     </div>
-    <p class="money-note">試算方式：基本薪資 31,000 元＋技能加給。技能加給分兩池、每分 300 元：<b>關鍵站（剁台、煮雞、備料／醬料）上限 3,000 元，一般站上限 2,500 元</b>，合計最高 5,500 元——只學一般站最多領 2,500 元，要領滿必須學會關鍵站。未含年資加給、值班加給、加班費與業績獎金；現有員工另有不減薪轉軌保障，實際金額以正式認證與薪資單為準。</p>
+    <p class="money-note">試算方式：基本薪資 31,000 元＋技能加給。技能加給分兩池、每分 300 元，上限依學會幾站解鎖：<b>關鍵池上限＝1,000 元×已達 L1 的關鍵站數（最高 3,000 元），一般池上限＝500 元×已達 L1 的一般站數（最高 2,500 元）</b>，合計最高 5,500 元——學滿一站，才解鎖一格上限；領滿須 8 站全達 L1 以上。未含年資加給、值班加給、加班費與業績獎金，實際金額以正式認證與薪資單為準。</p>
 
 
     <p class="money-note" id="allowanceDetail"></p>
@@ -464,7 +464,7 @@
     { name:"儲備幹部", min:18, max:Infinity, desc:"積分與關鍵站都已達儲備幹部門檻。下一步是值班負責人（L3）訓練：全場分配、品質確認與閉店結清。" }
   ];
 
-  var BASE_SALARY = 31000, PER_POINT = 300, KEY_CAP = 3000, GEN_CAP = 2500;
+  var BASE_SALARY = 31000, PER_POINT = 300, KEY_CAP_PER = 1000, GEN_CAP_PER = 500;
   var state = {}; // stationId -> levelIndex
 
   function pointsFor(station, levelIdx){
@@ -479,15 +479,16 @@
     if (points >= 6) return 1;
     return 0;
   }
-  function allowanceOf(keyPoints, genPoints){
-    return Math.min(keyPoints * PER_POINT, KEY_CAP) + Math.min(genPoints * PER_POINT, GEN_CAP);
+  function allowanceOf(keyPoints, genPoints, keyCover, genCover){
+    return Math.min(keyPoints * PER_POINT, KEY_CAP_PER * (keyCover || 0)) +
+           Math.min(genPoints * PER_POINT, GEN_CAP_PER * (genCover || 0));
   }
 
   /* ---------- build station cards ---------- */
   var groupsEl = document.getElementById("stationGroups");
   var groupDefs = [
-    { key:true,  title:"關鍵站", badge:"每升一級 +3 分", rule:"剁台、煮雞、備料／醬料——決定品質與出餐的站位，積分最高，技能加給上限 3,000 元。" },
-    { key:false, title:"一般站", badge:"每升一級 +2 分", rule:"飯台、麵台、飲料台、收銀／取餐、倉庫——每多學會一站，排班就多一分彈性，技能加給上限 2,500 元。" }
+    { key:true,  title:"關鍵站", badge:"每升一級 +3 分", rule:"剁台、煮雞、備料／醬料——決定品質與出餐的站位，積分最高；每學會一站（L1）解鎖關鍵池上限 1,000 元，最高 3,000 元。" },
+    { key:false, title:"一般站", badge:"每升一級 +2 分", rule:"飯台、麵台、飲料台、收銀／取餐、倉庫——每學會一站（L1）解鎖一般池上限 500 元，最高 2,500 元；排班也多一分彈性。" }
   ];
 
   groupDefs.forEach(function(g){
@@ -562,39 +563,41 @@
 
   function compute(){
     var filled = 0, points = 0, independent = 0, teach = 0, learning = 0;
-    var keyPoints = 0, genPoints = 0, keyL1 = 0;
+    var keyPoints = 0, genPoints = 0, keyL1 = 0, genCover = 0;
     STATIONS.forEach(function(s){
       var lv = state[s.id];
       if (lv === undefined) return;
       filled++;
       var pts = pointsFor(s, lv);
       points += pts;
-      if (s.key){ keyPoints += pts; if (lv >= 2) keyL1++; } else { genPoints += pts; }
+      if (s.key){ keyPoints += pts; if (lv >= 2) keyL1++; } else { genPoints += pts; if (lv >= 2) genCover++; }
       if (lv >= 2) independent++;
       if (lv === 3) teach++;
       if (lv <= 1) learning++;
     });
-    return { filled:filled, points:points, keyPoints:keyPoints, genPoints:genPoints, keyL1:keyL1,
+    return { filled:filled, points:points, keyPoints:keyPoints, genPoints:genPoints, keyL1:keyL1, genCover:genCover,
              independent:independent, teach:teach, learning:learning };
   }
 
-  function nextSteps(points, keyL1, keyPoints, genPoints){
+  function nextSteps(points, keyL1, keyPoints, genPoints, genCover){
     var stageIdx = stageOf(points, keyL1);
     var nextStage = STAGES[stageIdx + 1];
     var gap = nextStage ? Math.max(0, nextStage.min - points) : 0;
 
     // candidate upgrades, most valuable first, by actual allowance gain
     // under the split caps, then key stations, then points gained.
-    function allowance(kp, gp){ return Math.min(kp * PER_POINT, KEY_CAP) + Math.min(gp * PER_POINT, GEN_CAP); }
-    var curAllowance = allowance(keyPoints || 0, genPoints || 0);
+    var curAllowance = allowanceOf(keyPoints || 0, genPoints || 0, keyL1 || 0, genCover || 0);
     var cands = [];
     STATIONS.forEach(function(s){
       var lv = state[s.id];
       if (lv === undefined || lv >= 3) return;
       var gain = pointsFor(s, lv + 1) - pointsFor(s, lv);
       var kind = lv === 1 ? 0 : (lv === 2 ? 1 : 2);
-      var moneyGain = allowance((keyPoints || 0) + (s.key ? gain : 0),
-                                (genPoints || 0) + (s.key ? 0 : gain)) - curAllowance;
+      var unlock = (lv === 1) ? 1 : 0;
+      var moneyGain = allowanceOf((keyPoints || 0) + (s.key ? gain : 0),
+                                  (genPoints || 0) + (s.key ? 0 : gain),
+                                  (keyL1 || 0) + (s.key ? unlock : 0),
+                                  (genCover || 0) + (s.key ? 0 : unlock)) - curAllowance;
       cands.push({ s:s, from:lv, to:lv + 1, gain:gain, kind:kind, moneyGain:moneyGain });
     });
     cands.sort(function(a, b){
@@ -621,7 +624,7 @@
            "能教新人、代理負責人，備援能力再升級。");
       items.push({
         html:"<b>" + c.s.name + " " + LEVELS[c.from].label + " → " + LEVELS[c.to].label + "</b><span>" + verb + "。" + note + "</span>",
-        gain: c.gain > 0 ? "+" + c.gain + " 分" + (c.moneyGain > 0 ? "・加給 +" + money(c.moneyGain) : "・加給已達該池上限") : "先打基礎" + (c.s.key ? "（關鍵站）" : "")
+        gain: c.gain > 0 ? "+" + c.gain + " 分" + (c.moneyGain > 0 ? "・加給 +" + money(c.moneyGain) : "・加給已達目前上限，先學新站解鎖") : "先打基礎" + (c.s.key ? "（關鍵站）" : "")
       });
     });
     if (items.length === 0){
@@ -694,16 +697,17 @@
       document.getElementById("rung-" + i).classList.toggle("current", r.filled > 0 && i === stageIdx);
     });
 
-    var bonus = allowanceOf(r.keyPoints, r.genPoints);
+    var bonus = allowanceOf(r.keyPoints, r.genPoints, r.keyL1, r.genCover);
     els.independent.innerHTML = r.independent + "<small> 站</small>";
     els.teach.innerHTML = r.teach + "<small> 站</small>";
     els.learning.innerHTML = r.learning + "<small> 站</small>";
     els.bonus.textContent = money(bonus);
     els.salary.textContent = money(BASE_SALARY + bonus);
     document.getElementById("allowanceDetail").textContent =
-      "你的加給組成：關鍵站 " + r.keyPoints + " 分 → " + money(Math.min(r.keyPoints * PER_POINT, KEY_CAP)) +
-      "（上限 3,000 元）＋一般站 " + r.genPoints + " 分 → " + money(Math.min(r.genPoints * PER_POINT, GEN_CAP)) +
-      "（上限 2,500 元）＝ " + money(bonus) + "。";
+      "你的加給組成：關鍵站 " + r.keyPoints + " 分 → " + money(Math.min(r.keyPoints * PER_POINT, KEY_CAP_PER * r.keyL1)) +
+      "（已學會 " + r.keyL1 + " 站，上限 " + money(KEY_CAP_PER * r.keyL1) + " 元）＋一般站 " + r.genPoints + " 分 → " +
+      money(Math.min(r.genPoints * PER_POINT, GEN_CAP_PER * r.genCover)) +
+      "（已學會 " + r.genCover + " 站，上限 " + money(GEN_CAP_PER * r.genCover) + " 元）＝ " + money(bonus) + "。";
 
     var sc = shareCalc(r.points);
     els.sharePct.textContent = (sc.share * 100).toFixed(1) + "%";
@@ -715,7 +719,7 @@
 
     els.nextList.innerHTML = r.filled === 0
       ? '<li><span class="arrow">→</span><span>填完站位後，這裡會依你的現況排出最值得先學的站。</span></li>'
-      : nextSteps(r.points, r.keyL1, r.keyPoints, r.genPoints).map(function(it){
+      : nextSteps(r.points, r.keyL1, r.keyPoints, r.genPoints, r.genCover).map(function(it){
           return '<li><span class="arrow">→</span>' + it.html +
             (it.gain ? '<span class="gain">' + it.gain + "</span>" : "") + "</li>";
         }).join("");
@@ -776,8 +780,8 @@
     });
     lines.push("自評積分：" + r.points + " 分（關鍵站 " + r.keyPoints + " 分＋一般站 " + r.genPoints +
       " 分），階段：" + stage.name + "（已填 " + r.filled + "/8 站）");
-    lines.push("技能加給試算：" + money(allowanceOf(r.keyPoints, r.genPoints)) +
-      "（關鍵站上限 3,000 元＋一般站上限 2,500 元）。");
+    lines.push("技能加給試算：" + money(allowanceOf(r.keyPoints, r.genPoints, r.keyL1, r.genCover)) +
+      "（上限依學會站數解鎖：關鍵 " + r.keyL1 + " 站、一般 " + r.genCover + " 站）。");
     var sc2 = shareCalc(r.points);
     lines.push("達標獎金預估：員工池占比 " + (sc2.share * 100).toFixed(1) +
       "%，每月雞量 " + sc2.chickens + " 支情境約 " +
