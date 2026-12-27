@@ -207,6 +207,17 @@
   @media (max-width:560px){ .stats{grid-template-columns:1fr 1fr} .stat.wide{grid-column:1/-1} }
 
   .money-note{color:var(--ink-2);font-size:13px;margin-top:10px;line-height:1.65}
+
+  .share-box{margin-top:20px;background:var(--brand-soft);border:1px solid var(--brand);border-radius:16px;padding:16px}
+  .share-box h3{margin:0 0 6px;font-size:17px;font-weight:900}
+  .share-box .share-intro{color:var(--ink-2);font-size:13.5px;line-height:1.65;margin:0 0 12px}
+  .share-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .share-grid label{display:grid;gap:5px;font-size:13px;font-weight:800;color:var(--ink-2)}
+  .share-grid select,.share-grid input{font:inherit;font-weight:700;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;width:100%}
+  .share-result{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .share-result .stat{background:var(--surface)}
+  .share-note{color:var(--ink-2);font-size:12.5px;line-height:1.65;margin:10px 0 0}
+  @media (max-width:560px){ .share-grid,.share-result{grid-template-columns:1fr} }
   .next{margin-top:20px}
   .next h3{margin:0 0 8px;font-size:16px;font-weight:900}
   .next ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
@@ -351,6 +362,40 @@
     </div>
     <p class="money-note">試算方式：基本薪資 31,000 元＋技能積分×300 元（技能加給上限 5,500 元，19 分起達上限）。未含年資加給、值班加給、加班費與業績獎金；現有員工另有不減薪轉軌保障，實際金額以正式認證與薪資單為準。</p>
 
+
+    <div class="share-box">
+      <h3>達標獎金預估分潤占比</h3>
+      <p class="share-intro">月營收超過 750,000 元才啟動業績獎金。獎金池先乘品質與信譽係數，員工池占 80%，其中一半均分、一半依技能積分占比。下面用你的自評積分試算你在員工池的占比與預估金額。</p>
+      <div class="share-grid">
+        <label>月營收情境
+          <select id="shareRevenue">
+            <option value="792000" selected>792,000 元（達標，提列 1.5%）</option>
+            <option value="871200">871,200 元（提列 2%）</option>
+            <option value="900000">900,000 元（提列 2%）</option>
+          </select>
+        </label>
+        <label>品質與信譽
+          <select id="shareQuality">
+            <option value="1" selected>90 分以上（全額）</option>
+            <option value="0.8">80–89 分（80%）</option>
+            <option value="0.5">70–79 分（50%）</option>
+          </select>
+        </label>
+        <label>員工池夥伴人數
+          <input id="sharePeople" type="number" min="1" max="30" step="1" value="3" inputmode="numeric">
+        </label>
+        <label>其他夥伴總積分
+          <input id="shareOtherPoints" type="number" min="0" max="300" step="1" value="16" inputmode="numeric">
+        </label>
+      </div>
+      <div class="share-result">
+        <div class="stat"><div class="v" id="sharePct">—</div><div class="k">你在員工池的占比</div></div>
+        <div class="stat"><div class="v" id="shareAmount">$0</div><div class="k">預估達標獎金（當月）</div></div>
+      </div>
+      <p class="share-note" id="shareDetail"></p>
+      <p class="share-note">試算假設：其他夥伴總積分預設 16 分，請依當月公布的夥伴積分調整；管理池 20% 不含在內。實際獎金依主管認證積分、當月營收、品質與信譽分數及出勤比例計算，自評試算不保證金額；未滿 70 分或重大食安事件當月不發放。</p>
+    </div>
+
     <div class="next">
       <h3>下一步，學什麼最划算？</h3>
       <ul id="nextList"></ul>
@@ -489,7 +534,14 @@
     bonus: document.getElementById("statBonus"),
     salary: document.getElementById("statSalary"),
     nextList: document.getElementById("nextList"),
-    barInfo: document.getElementById("barInfo")
+    barInfo: document.getElementById("barInfo"),
+    shareRevenue: document.getElementById("shareRevenue"),
+    shareQuality: document.getElementById("shareQuality"),
+    sharePeople: document.getElementById("sharePeople"),
+    shareOtherPoints: document.getElementById("shareOtherPoints"),
+    sharePct: document.getElementById("sharePct"),
+    shareAmount: document.getElementById("shareAmount"),
+    shareDetail: document.getElementById("shareDetail")
   };
 
   function compute(){
@@ -551,6 +603,24 @@
     return items;
   }
 
+
+  function shareCalc(points){
+    var revenue = parseFloat(els.shareRevenue.value) || 0;
+    var quality = parseFloat(els.shareQuality.value) || 0;
+    var people = Math.max(1, parseInt(els.sharePeople.value, 10) || 1);
+    var other = Math.max(0, parseFloat(els.shareOtherPoints.value) || 0);
+    var rate = revenue > 750000 ? (revenue >= 871200 ? 0.02 : (revenue >= 792000 ? 0.015 : 0.01)) : 0;
+    var pool = revenue * rate * quality;
+    var employeePool = pool * 0.8;
+    var totalPoints = points + other;
+    var equalShare = 0.5 / people;
+    var pointShare = totalPoints > 0 ? 0.5 * points / totalPoints : 0;
+    var share = equalShare + pointShare;
+    return { revenue:revenue, rate:rate, pool:pool, employeePool:employeePool,
+             equalShare:equalShare, pointShare:pointShare, share:share,
+             amount:employeePool * share, people:people, other:other, totalPoints:totalPoints };
+  }
+
   function render(){
     var r = compute();
     var stageIdx = stageOf(r.points);
@@ -600,6 +670,14 @@
     els.bonus.textContent = money(bonus);
     els.salary.textContent = money(BASE_SALARY + bonus);
 
+    var sc = shareCalc(r.points);
+    els.sharePct.textContent = (sc.share * 100).toFixed(1) + "%";
+    els.shareAmount.textContent = money(Math.round(sc.amount));
+    els.shareDetail.textContent = "占比組成：均分 " + (sc.equalShare * 100).toFixed(1) +
+      "% ＋ 積分占比 " + (sc.pointShare * 100).toFixed(1) + "%（你的 " + r.points +
+      " 分／團隊 " + sc.totalPoints + " 分）。此情境獎金池 " + money(Math.round(sc.pool)) +
+      " 元，員工池（80%）" + money(Math.round(sc.employeePool)) + " 元。";
+
     els.nextList.innerHTML = r.filled === 0
       ? '<li><span class="arrow">→</span><span>填完站位後，這裡會依你的現況排出最值得先學的站。</span></li>'
       : nextSteps(r.points).map(function(it){
@@ -626,6 +704,11 @@
       b.setAttribute("aria-pressed", b === btn ? "true" : "false");
     });
     render();
+  });
+
+  ["shareRevenue","shareQuality","sharePeople","shareOtherPoints"].forEach(function(id){
+    document.getElementById(id).addEventListener("input", render);
+    document.getElementById(id).addEventListener("change", render);
   });
 
   document.getElementById("barBtn").addEventListener("click", function(){
@@ -656,6 +739,10 @@
     });
     lines.push("自評積分：" + r.points + " 分，階段：" + stage.name +
       "（已填 " + r.filled + "/8 站）");
+    var sc2 = shareCalc(r.points);
+    lines.push("達標獎金預估：員工池占比 " + (sc2.share * 100).toFixed(1) +
+      "%，月營收 " + sc2.revenue.toLocaleString("zh-TW") + " 元情境約 " +
+      money(Math.round(sc2.amount)) + " 元（試算假設其他夥伴合計 " + sc2.other + " 分）。");
     lines.push("※ 自評不代表正式評分，正式等級與積分以主管評鑑與認證為準。");
     var text = lines.join("\n");
 
