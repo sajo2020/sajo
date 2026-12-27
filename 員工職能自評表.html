@@ -598,10 +598,19 @@
                                   (genPoints || 0) + (s.key ? 0 : gain),
                                   (keyL1 || 0) + (s.key ? unlock : 0),
                                   (genCover || 0) + (s.key ? 0 : unlock)) - curAllowance;
-      cands.push({ s:s, from:lv, to:lv + 1, gain:gain, kind:kind, moneyGain:moneyGain });
+      var eventual = 0;
+      if (lv < 2){
+        var toL1 = pointsFor(s, 2) - pointsFor(s, lv);
+        eventual = allowanceOf((keyPoints || 0) + (s.key ? toL1 : 0),
+                               (genPoints || 0) + (s.key ? 0 : toL1),
+                               (keyL1 || 0) + (s.key ? 1 : 0),
+                               (genCover || 0) + (s.key ? 0 : 1)) - curAllowance;
+      }
+      cands.push({ s:s, from:lv, to:lv + 1, gain:gain, kind:kind, moneyGain:moneyGain, eventual:eventual });
     });
     cands.sort(function(a, b){
       if (a.moneyGain !== b.moneyGain) return b.moneyGain - a.moneyGain;
+      if (a.eventual !== b.eventual) return b.eventual - a.eventual;
       if (a.s.key !== b.s.key) return a.s.key ? -1 : 1;
       if (a.kind !== b.kind) return a.kind - b.kind;
       return b.gain - a.gain;
