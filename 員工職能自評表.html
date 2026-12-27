@@ -368,13 +368,15 @@
 
     <div class="share-box">
       <h3>達標獎金預估分潤占比</h3>
-      <p class="share-intro">先以<b>每月雞量 740 支</b>作為團隊達標目標。達標後獎金池先乘品質與信譽係數，員工池占 80%，其中一半均分、一半依技能積分占比。下面用你的自評積分試算你在員工池的占比與預估金額。</p>
+      <p class="share-intro">當月雞量<b>超過 720 支（721 支起）啟動獎金池 5,000 元，之後每多 1 支，獎金池多 50 元</b>；獎金池再乘品質與信譽係數，員工池占 80%，其中一半均分、一半依技能積分占比。下面用你的自評積分試算你在員工池的占比與預估金額。</p>
       <div class="share-grid">
         <label>每月雞量情境
           <select id="shareRevenue">
-            <option value="792000" data-chickens="740" selected>740 支（達標目標）</option>
-            <option value="871200" data-chickens="815">815 支（進階目標）</option>
-            <option value="900000" data-chickens="840">840 支（挑戰目標）</option>
+            <option value="721">721 支（剛啟動，獎金池 5,000 元）</option>
+            <option value="740" selected>740 支（獎金池 5,950 元）</option>
+            <option value="780">780 支（獎金池 7,950 元）</option>
+            <option value="815">815 支（獎金池 9,700 元）</option>
+            <option value="840">840 支（獎金池 10,950 元）</option>
           </select>
         </label>
         <label>品質與信譽
@@ -397,6 +399,12 @@
       </div>
       <p class="share-note" id="shareDetail"></p>
       <p class="share-note">試算假設：其他夥伴總積分預設 16 分，請依當月公布的夥伴積分調整；管理池 20% 不含在內。實際獎金依主管認證積分、當月達標結果、品質與信譽分數及出勤比例計算，自評試算不保證金額；未滿 70 分或重大食安事件當月不發放。</p>
+      <div class="share-note">
+        <b>品質與信譽係數怎麼算？</b>團隊計分卡共 100 分：提升業績 40 分（月雞量達成、營業天數與排班覆蓋、套餐與加購表現）、穩定品質 35 分（食安與效期檢核、錯單／漏單、退款與品質客訴、SOP 複核）、維持良好評價 15 分（新增 Google 評價星等、負評 24 小時內回覆，不得買評價）、提振品牌信譽 10 分（客訴結案時效、等待與停售先告知、線上店家資訊正確、重大事件處理與回報）。
+        計分卡 <b>90 分以上係數 100%</b>（全額）、<b>80–89 分 80%</b>、<b>70–79 分 50%</b>、<b>未滿 70 分或發生重大食安事件，當月不發放</b>。
+        例：月雞量 815 支，獎金池 9,700 元；計分卡 85 分（係數 80%），實際獎金池為 7,760 元，員工池（80%）6,208 元。
+        錯單、客訴與評價先量測一個月建立基準，門檻定版後提前公告，不會在沒有基準時先扣獎金。
+      </div>
     </div>
 
     <div class="next">
@@ -618,20 +626,18 @@
 
 
   function shareCalc(points){
-    var revenue = parseFloat(els.shareRevenue.value) || 0;
+    var chickens = parseInt(els.shareRevenue.value, 10) || 0;
     var quality = parseFloat(els.shareQuality.value) || 0;
     var people = Math.max(1, parseInt(els.sharePeople.value, 10) || 1);
     var other = Math.max(0, parseFloat(els.shareOtherPoints.value) || 0);
-    var rate = revenue > 750000 ? (revenue >= 871200 ? 0.02 : (revenue >= 792000 ? 0.015 : 0.01)) : 0;
-    var pool = revenue * rate * quality;
+    var basePool = chickens > 720 ? 5000 + (chickens - 721) * 50 : 0;
+    var pool = basePool * quality;
     var employeePool = pool * 0.8;
     var totalPoints = points + other;
     var equalShare = 0.5 / people;
     var pointShare = totalPoints > 0 ? 0.5 * points / totalPoints : 0;
     var share = equalShare + pointShare;
-    var sel = els.shareRevenue.options[els.shareRevenue.selectedIndex];
-    var chickens = sel ? (sel.getAttribute("data-chickens") || "740") : "740";
-    return { revenue:revenue, chickens:chickens, rate:rate, pool:pool, employeePool:employeePool,
+    return { chickens:chickens, basePool:basePool, pool:pool, employeePool:employeePool,
              equalShare:equalShare, pointShare:pointShare, share:share,
              amount:employeePool * share, people:people, other:other, totalPoints:totalPoints };
   }
