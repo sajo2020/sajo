@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>員工職能自評表</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f6f3;
+    --surface:#ffffff;
+    --surface-2:#eef3ee;
+    --ink:#1c2a22;
+    --ink-2:#51635a;
+    --line:#d9e2da;
+    --brand:#14532d;
+    --brand-ink:#ffffff;
+    --brand-soft:#e3efe4;
+    --accent:#b45309;
+    --accent-soft:#fdf0e0;
+    --gold:#d97706;
+    --danger:#b3261e;
+    --shadow:0 1px 2px rgba(20,50,35,.06),0 8px 24px -12px rgba(20,50,35,.18);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101612;
+      --surface:#1a211c;
+      --surface-2:#222b25;
+      --ink:#e8efe9;
+      --ink-2:#a7b8ac;
+      --line:#2e3a31;
+      --brand:#2f7d4f;
+      --brand-ink:#ffffff;
+      --brand-soft:#1e3325;
+      --accent:#f0a35e;
+      --accent-soft:#33251a;
+      --gold:#f5b04c;
+      --danger:#f2b8b5;
+      --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important} }
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    font-size:16px;
+    line-height:1.6;
+    padding-bottom:calc(96px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:20px 16px 8px}
+  h1,h2{font-family:"Noto Serif TC","Noto Sans TC",serif;line-height:1.3;margin:0}
+  h1{font-size:clamp(26px,6vw,38px);font-weight:900;letter-spacing:.01em}
+  h2{font-size:20px;font-weight:900}
+  p{margin:0}
+  .lede{color:var(--ink-2);margin-top:8px;font-size:15.5px}
+  .lede strong{color:var(--ink)}
+
+  .notice{
+    margin-top:16px;
+    background:var(--accent-soft);
+    border:1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    border-radius:var(--radius);
+    padding:14px 16px;
+    font-size:15px;
+  }
+  .notice b{color:var(--accent)}
+
+  .steps{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;
+  }
+  .step{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px;box-shadow:var(--shadow);
+  }
+  .step .num{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:26px;height:26px;border-radius:50%;
+    background:var(--brand);color:var(--brand-ink);
+    font-weight:900;font-size:14px;margin-bottom:8px;
+  }
+  .step b{display:block;font-size:15px}
+  .step span{color:var(--ink-2);font-size:13.5px;line-height:1.55;display:block;margin-top:2px}
+  @media (max-width:560px){ .steps{grid-template-columns:1fr} .step{display:flex;gap:12px;align-items:flex-start} .step .num{flex:none;margin:2px 0 0} }
+
+  .name-row{
+    margin-top:16px;background:var(--surface);border:1px solid var(--line);
+    border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow);
+    display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;
+  }
+  .name-row label{font-weight:700;font-size:15px}
+  .name-row input{
+    flex:1;min-width:160px;min-height:44px;
+    font:inherit;font-size:16px;color:var(--ink);
+    background:var(--surface-2);border:1px solid var(--line);border-radius:10px;
+    padding:8px 12px;
+  }
+  .name-row input:focus{outline:2px solid var(--brand);outline-offset:1px}
+  .name-row .hint{color:var(--ink-2);font-size:13px;width:100%}
+
+  section{margin-top:28px}
+  .sec-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .sec-head .sub{color:var(--ink-2);font-size:14px}
+
+  .levels{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  .level{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px;box-shadow:var(--shadow);
+  }
+  .level .tag{font-weight:900;font-size:17px}
+  .level .tag small{font-size:13px;color:var(--ink-2);font-weight:700;margin-left:4px}
+  .level p{color:var(--ink-2);font-size:13.5px;line-height:1.6;margin-top:4px}
+  .level .pts{margin-top:8px;font-size:13px;font-weight:700;color:var(--brand)}
+  @media (max-width:720px){ .levels{grid-template-columns:1fr 1fr} }
+  @media (max-width:380px){ .levels{grid-template-columns:1fr} }
+
+  .group-head{
+    margin-top:22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  }
+  .group-head h3{margin:0;font-size:16px;font-weight:900}
+  .group-head .rule{color:var(--ink-2);font-size:13.5px}
+  .badge{
+    font-size:12px;font-weight:900;letter-spacing:.04em;
+    padding:2px 9px;border-radius:999px;
+  }
+  .badge.key{background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+  .badge.gen{background:var(--brand-soft);color:var(--brand);border:1px solid color-mix(in srgb,var(--brand) 30%,transparent)}
+
+  .stations{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  @media (max-width:720px){ .stations{grid-template-columns:1fr} }
+  .station{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;box-shadow:var(--shadow);
+    transition:border-color .15s ease;
+  }
+  .station.done{border-color:color-mix(in srgb,var(--brand) 55%,transparent)}
+  .station .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .station .name{font-size:18px;font-weight:900}
+  .station .desc{color:var(--ink-2);font-size:13.5px;margin-top:4px;line-height:1.55}
+  .opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .opt{
+    appearance:none;font:inherit;cursor:pointer;
+    min-height:56px;padding:8px 2px;border-radius:12px;
+    background:var(--surface-2);border:1.5px solid var(--line);color:var(--ink-2);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    transition:background .12s ease,border-color .12s ease,color .12s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .opt .lv{font-weight:900;font-size:15px;line-height:1.25}
+  .opt .pt{font-size:12px;font-weight:700;line-height:1.25}
+  .opt:hover{border-color:var(--brand)}
+  .opt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  .opt[aria-pressed="true"]{
+    background:var(--brand);border-color:var(--brand);color:var(--brand-ink);
+  }
+  .opt[aria-pressed="true"] .pt{opacity:.85}
+
+  /* ---------- result ---------- */
+  .result{
+    margin-top:32px;background:var(--surface);border:1.5px solid color-mix(in srgb,var(--brand) 45%,transparent);
+    border-radius:20px;padding:22px 20px;box-shadow:var(--shadow);
+    scroll-margin-top:16px;
+  }
+  .result .kicker{font-size:13px;font-weight:900;letter-spacing:.08em;color:var(--brand)}
+  .result .stage-line{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-top:6px}
+  .result .stage-name{font-family:"Noto Serif TC",serif;font-size:clamp(30px,7vw,42px);font-weight:900;line-height:1.2}
+  .result .points{font-size:17px;font-weight:700;color:var(--ink-2)}
+  .result .points b{color:var(--ink);font-size:22px}
+  .result .stage-desc{color:var(--ink-2);font-size:15px;margin-top:6px;max-width:60ch}
+  .incomplete{
+    margin-top:12px;background:var(--accent-soft);color:var(--accent);
+    border-radius:10px;padding:10px 14px;font-weight:700;font-size:14.5px;
+  }
+  .progress{margin-top:18px}
+  .progress .bar{height:12px;border-radius:999px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
+  .progress .fill{height:100%;width:0;background:linear-gradient(90deg,var(--brand),var(--gold));border-radius:999px;transition:width .35s ease}
+  .progress .cap{display:flex;justify-content:space-between;gap:10px;margin-top:7px;font-size:13.5px;color:var(--ink-2);font-weight:700;flex-wrap:wrap}
+  .progress .cap b{color:var(--ink)}
+
+  .ladder{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+  .rung{
+    border:1px solid var(--line);border-radius:12px;padding:10px 10px 12px;
+    background:var(--surface-2);color:var(--ink-2);text-align:center;
+  }
+  .rung .r-name{font-weight:900;font-size:14.5px;color:var(--ink)}
+  .rung .r-range{font-size:12.5px;font-weight:700;margin-top:1px}
+  .rung.current{background:var(--brand-soft);border-color:var(--brand);color:var(--ink)}
+  .rung.current .r-name{color:var(--brand)}
+  .rung .you{display:none;margin-top:5px;font-size:12px;font-weight:900;color:var(--accent)}
+  .rung.current .you{display:block}
+  @media (max-width:560px){ .ladder{grid-template-columns:1fr 1fr} }
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+  .stat{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
+  .stat .v{font-size:24px;font-weight:900;line-height:1.25}
+  .stat .v small{font-size:14px;font-weight:700;color:var(--ink-2)}
+  .stat .k{font-size:13px;color:var(--ink-2);font-weight:700;margin-top:2px}
+  @media (max-width:560px){ .stats{grid-template-columns:1fr 1fr} .stat.wide{grid-column:1/-1} }
+
+  .money-note{color:var(--ink-2);font-size:13px;margin-top:10px;line-height:1.65}
+  .next{margin-top:20px}
+  .next h3{margin:0 0 8px;font-size:16px;font-weight:900}
+  .next ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+  .next li{
+    display:flex;gap:10px;align-items:flex-start;
+    background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:11px 14px;
+    font-size:14.5px;
+  }
+  .next li .arrow{color:var(--brand);font-weight:900;flex:none}
+  .next li b{flex:none}
+  .next li span:not(.arrow):not(.gain){flex:1;min-width:min(240px,100%)}
+  .next li .gain{margin-left:auto;flex:none;font-weight:900;color:var(--accent);white-space:nowrap}
+
+  .result .disclaimer{
+    margin-top:20px;padding-top:16px;border-top:1px dashed var(--line);
+    color:var(--ink-2);font-size:13.5px;line-height:1.7;
+  }
+  .result .disclaimer b{color:var(--ink)}
+
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .btn{
+    appearance:none;font:inherit;cursor:pointer;font-weight:900;font-size:15px;
+    min-height:48px;padding:10px 20px;border-radius:12px;
+    border:1.5px solid var(--brand);background:var(--brand);color:var(--brand-ink);
+    -webkit-tap-highlight-color:transparent;
+  }
+  .btn.ghost{background:transparent;color:var(--brand)}
+  .btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  .copy-ok{color:var(--brand);font-weight:700;font-size:14px;align-self:center;display:none}
+
+  footer{margin-top:28px;color:var(--ink-2);font-size:13px;line-height:1.7;padding-bottom:8px}
+
+  /* sticky summary bar */
+  .bar-fixed{
+    position:fixed;left:0;right:0;bottom:0;z-index:20;
+    background:color-mix(in srgb,var(--surface) 92%,transparent);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border-top:1px solid var(--line);
+    padding:10px 16px calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .bar-inner{max-width:880px;margin:0 auto;display:flex;align-items:center;gap:12px}
+  .bar-info{flex:1;min-width:0;font-size:14px;line-height:1.45}
+  .bar-info b{font-size:16px}
+  .bar-info .muted{color:var(--ink-2)}
+  .bar-btn{
+    appearance:none;font:inherit;cursor:pointer;flex:none;
+    min-height:48px;padding:10px 18px;border-radius:12px;border:none;
+    background:var(--brand);color:var(--brand-ink);font-weight:900;font-size:15px;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .bar-btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+  @media print{
+    .bar-fixed,.actions{display:none}
+    body{padding-bottom:0;background:#fff}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <h1>我現在在哪個階段？</h1>
+  <p class="lede">砂舟員工職能自評：逐站點選你目前的程度，頁面最下方會<strong>自動算出你的自評積分、所在階段，以及下一步學什麼最划算</strong>。</p>
+
+  <div class="notice">
+    <b>先講清楚：</b>這份自評只是幫你看見自己目前的位置，<b>不代表正式評分</b>，也不直接決定薪資與階段。正式積分與加給，以主管實際觀察、尖峰實作驗收與認證結果為準。
+  </div>
+
+  <div class="steps">
+    <div class="step"><span class="num">1</span><div><b>逐站點選</b><span>8 個站位，每站選一個最接近你現況的程度。</span></div></div>
+    <div class="step"><span class="num">2</span><div><b>看底部結果</b><span>自動統計積分、階段與距下一階段還差幾分。</span></div></div>
+    <div class="step"><span class="num">3</span><div><b>找主管確認</b><span>把結果給主管對照，確認正式等級與學習排程。</span></div></div>
+  </div>
+
+  <div class="name-row">
+    <label for="empName">姓名</label>
+    <input id="empName" type="text" placeholder="填上你的名字（選填）" autocomplete="name">
+    <span class="hint">填了姓名，複製結果時會一併帶上，方便交給主管。</span>
+  </div>
+
+  <section aria-labelledby="lvTitle">
+    <div class="sec-head">
+      <h2 id="lvTitle">每一站，怎麼判斷自己的程度？</h2>
+      <span class="sub">用「尖峰時段能不能自己完成」來判斷，不要只憑感覺。</span>
+    </div>
+    <div class="levels">
+      <div class="level">
+        <div class="tag">未接觸</div>
+        <p>還沒學過這一站，或只看過別人做。</p>
+        <div class="pts">0 分</div>
+      </div>
+      <div class="level">
+        <div class="tag">L0<small>學習中</small></div>
+        <p>能做基礎步驟，但需要有人在旁指導、提醒。</p>
+        <div class="pts">0 分（還在學）</div>
+      </div>
+      <div class="level">
+        <div class="tag">L1<small>獨立作業</small></div>
+        <p>尖峰時段能自己完成整站工作，品質穩定、交接正確。</p>
+        <div class="pts">關鍵站 3 分・一般站 2 分</div>
+      </div>
+      <div class="level">
+        <div class="tag">L2<small>備援教學</small></div>
+        <p>能代理該站負責人，能教新人並指出錯誤、處理異常。</p>
+        <div class="pts">關鍵站 6 分・一般站 4 分</div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="pickTitle">
+    <div class="sec-head">
+      <h2 id="pickTitle">逐站點選你的程度</h2>
+      <span class="sub" id="pickProgress">已填 0 / 8 站</span>
+    </div>
+    <div id="stationGroups"></div>
+  </section>
+
+  <section class="result" id="result" aria-labelledby="resultTitle">
+    <div class="kicker" id="resultTitle">你的自評結果（自動統計）</div>
+    <div class="stage-line">
+      <span class="stage-name" id="stageName">—</span>
+      <span class="points">自評積分 <b id="totalPoints">0</b> 分</span>
+    </div>
+    <p class="stage-desc" id="stageDesc"></p>
+    <div class="incomplete" id="incompleteNote" hidden></div>
+
+    <div class="progress">
+      <div class="bar" role="progressbar" aria-label="距下一階段進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+        <div class="fill" id="progressFill"></div>
+      </div>
+      <div class="cap"><span id="progressLeft"></span><span id="progressRight"></span></div>
+    </div>
+
+    <div class="ladder" id="ladder"></div>
+
+    <div class="stats">
+      <div class="stat"><div class="v" id="statIndependent">0<small> 站</small></div><div class="k">可獨立作業（L1 以上）</div></div>
+      <div class="stat"><div class="v" id="statTeach">0<small> 站</small></div><div class="k">可備援教學（L2）</div></div>
+      <div class="stat"><div class="v" id="statLearning">0<small> 站</small></div><div class="k">學習中／未接觸</div></div>
+      <div class="stat"><div class="v" id="statBonus">$0</div><div class="k">技能加給試算（每月）</div></div>
+      <div class="stat wide"><div class="v" id="statSalary">$31,000</div><div class="k">公式月薪試算（基本薪資＋技能加給）</div></div>
+    </div>
+    <p class="money-note">試算方式：基本薪資 31,000 元＋技能積分×300 元（技能加給上限 5,500 元，19 分起達上限）。未含年資加給、值班加給、加班費與業績獎金；現有員工另有不減薪轉軌保障，實際金額以正式認證與薪資單為準。</p>
+
+    <div class="next">
+      <h3>下一步，學什麼最划算？</h3>
+      <ul id="nextList"></ul>
+    </div>
+
+    <p class="disclaimer"><b>提醒：</b>以上是依你點選內容自動計算的「自評試算」，<b>不代表真實評分</b>。正式等級、積分、階段與加給，須經主管尖峰實作評鑑與認證通過後才算數；自評與主管評鑑有落差時，以主管評鑑為準，並一起確認下一步的學習與再驗收時間。</p>
+
+    <div class="actions">
+      <button type="button" class="btn" id="copyBtn">複製結果，傳給主管</button>
+      <button type="button" class="btn ghost" id="resetBtn">重新填寫</button>
+      <span class="copy-ok" id="copyOk">已複製，貼到 LINE 傳給主管即可。</span>
+    </div>
+  </section>
+
+  <footer>
+    砂舟海南雞飯・員工職能自評。階段門檻：學習員 0–5 分、正式站員 6–11 分、多站骨幹 12–17 分、儲備幹部 18 分以上。值班負責人（L3）另經值班驗收認定，不列入本站位積分。
+  </footer>
+</main>
+
+<div class="bar-fixed">
+  <div class="bar-inner">
+    <div class="bar-info" id="barInfo"><span class="muted">開始逐站點選，底部會自動統計。</span></div>
+    <button type="button" class="bar-btn" id="barBtn">看我的結果</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var LEVELS = [
+    { id:"none", label:"未接觸", short:"未接觸" },
+    { id:"L0",   label:"L0",     short:"L0 學習中" },
+    { id:"L1",   label:"L1",     short:"L1 獨立作業" },
+    { id:"L2",   label:"L2",     short:"L2 備援教學" }
+  ];
+
+  var STATIONS = [
+    { id:"chop",   name:"剁台",       key:true,  desc:"雞肉部位辨識、份量與擺盤一致，出餐速度跟上尖峰節奏，刀具砧板清潔消毒正確。" },
+    { id:"cook",   name:"煮雞",       key:true,  desc:"煮製時間與溫度達標、熟度口感穩定，湯底品質、退冰與保存標示正確。" },
+    { id:"prep",   name:"備料／醬料", key:true,  desc:"配方比例正確、醬料均勻，備料量依預估不多不少，效期先進先出。" },
+    { id:"rice",   name:"飯台",       key:false, desc:"雞汁飯品質與份量穩定，配菜與醬料量一致（蔥醬均勻），缺貨提前回報。" },
+    { id:"noodle", name:"麵台",       key:false, desc:"配方正確、依單出餐不漏單，備料量預估與補充時機正確。" },
+    { id:"drink",  name:"飲料台",     key:false, desc:"配方、甜度與冰量正確，出杯順序依單不漏單，備料補充及時。" },
+    { id:"cashier",name:"收銀／取餐", key:false, desc:"訂單不離開系統、先告知等待時間，現金與 POS 對帳正確，客訴初步處理。" },
+    { id:"stock",  name:"倉庫",       key:false, desc:"盤點誤差在容許範圍、叫貨量依庫存與預估，到貨驗收正確、異常即時回報。" }
+  ];
+
+  var STAGES = [
+    { name:"學習員",   min:0,  max:5,        desc:"正在熟悉站位。先把一個站練到能獨立（L1），就是最重要的一步。" },
+    { name:"正式站員", min:6,  max:11,       desc:"已能在尖峰獨立撐起站位。下一步多學一站，讓排班與休假更有彈性。" },
+    { name:"多站骨幹", min:12, max:17,       desc:"多站可獨立、部分可教學，是現場的骨幹。補上關鍵站或把一站練到 L2，往儲備幹部走。" },
+    { name:"儲備幹部", min:18, max:Infinity, desc:"積分已達儲備幹部門檻。下一步是值班負責人（L3）訓練：全場分配、品質確認與閉店結清。" }
+  ];
+
+  var BASE_SALARY = 31000, PER_POINT = 300, BONUS_CAP = 5500;
+  var state = {}; // stationId -> levelIndex
+
+  function pointsFor(station, levelIdx){
+    if (levelIdx < 2) return 0;
+    var unit = station.key ? 3 : 2;
+    return levelIdx === 2 ? unit : unit * 2;
+  }
+  function money(n){ return "$" + n.toLocaleString("zh-TW"); }
+  function stageOf(points){
+    for (var i = STAGES.length - 1; i >= 0; i--){
+      if (points >= STAGES[i].min) return i;
+    }
+    return 0;
+  }
+
+  /* ---------- build station cards ---------- */
+  var groupsEl = document.getElementById("stationGroups");
+  var groupDefs = [
+    { key:true,  title:"關鍵站", badge:"每升一級 +3 分", rule:"剁台、煮雞、備料／醬料——決定品質與出餐的站位，積分最高。" },
+    { key:false, title:"一般站", badge:"每升一級 +2 分", rule:"飯台、麵台、飲料台、收銀／取餐、倉庫——每多學會一站，排班就多一分彈性。" }
+  ];
+
+  groupDefs.forEach(function(g){
+    var head = document.createElement("div");
+    head.className = "group-head";
+    head.innerHTML = "<h3>" + g.title + "</h3>" +
+      '<span class="badge ' + (g.key ? "key" : "gen") + '">' + g.badge + "</span>" +
+      '<span class="rule">' + g.rule + "</span>";
+    groupsEl.appendChild(head);
+
+    var grid = document.createElement("div");
+    grid.className = "stations";
+    STATIONS.filter(function(s){ return s.key === g.key; }).forEach(function(s){
+      var card = document.createElement("div");
+      card.className = "station";
+      card.id = "card-" + s.id;
+      var opts = LEVELS.map(function(lv, idx){
+        var pts = pointsFor(s, idx);
+        return '<button type="button" class="opt" data-station="' + s.id + '" data-level="' + idx +
+          '" aria-pressed="false" aria-label="' + s.name + "：" + lv.short + '">' +
+          '<span class="lv">' + lv.label + "</span>" +
+          '<span class="pt">' + (pts > 0 ? pts + " 分" : "0 分") + "</span></button>";
+      }).join("");
+      card.innerHTML =
+        '<div class="top"><span class="name">' + s.name + "</span>" +
+        '<span class="badge ' + (s.key ? "key" : "gen") + '">' + (s.key ? "關鍵站" : "一般站") + "</span></div>" +
+        '<p class="desc">' + s.desc + "</p>" +
+        '<div class="opts" role="group" aria-label="' + s.name + '程度">' + opts + "</div>";
+      grid.appendChild(card);
+    });
+    groupsEl.appendChild(grid);
+  });
+
+  /* ---------- build ladder ---------- */
+  var ladderEl = document.getElementById("ladder");
+  STAGES.forEach(function(st, i){
+    var range = st.max === Infinity ? st.min + " 分以上" : st.min + "–" + st.max + " 分";
+    var d = document.createElement("div");
+    d.className = "rung";
+    d.id = "rung-" + i;
+    d.innerHTML = '<div class="r-name">' + st.name + '</div><div class="r-range">' + range +
+      '</div><div class="you">▲ 你在這裡（自評）</div>';
+    ladderEl.appendChild(d);
+  });
+
+  /* ---------- compute + render ---------- */
+  var els = {
+    pickProgress: document.getElementById("pickProgress"),
+    stageName: document.getElementById("stageName"),
+    totalPoints: document.getElementById("totalPoints"),
+    stageDesc: document.getElementById("stageDesc"),
+    incomplete: document.getElementById("incompleteNote"),
+    fill: document.getElementById("progressFill"),
+    bar: document.getElementById("progressBar"),
+    pLeft: document.getElementById("progressLeft"),
+    pRight: document.getElementById("progressRight"),
+    independent: document.getElementById("statIndependent"),
+    teach: document.getElementById("statTeach"),
+    learning: document.getElementById("statLearning"),
+    bonus: document.getElementById("statBonus"),
+    salary: document.getElementById("statSalary"),
+    nextList: document.getElementById("nextList"),
+    barInfo: document.getElementById("barInfo")
+  };
+
+  function compute(){
+    var filled = 0, points = 0, independent = 0, teach = 0, learning = 0;
+    STATIONS.forEach(function(s){
+      var lv = state[s.id];
+      if (lv === undefined) return;
+      filled++;
+      points += pointsFor(s, lv);
+      if (lv >= 2) independent++;
+      if (lv === 3) teach++;
+      if (lv <= 1) learning++;
+    });
+    return { filled:filled, points:points, independent:independent, teach:teach, learning:learning };
+  }
+
+  function nextSteps(points){
+    var stageIdx = stageOf(points);
+    var nextStage = STAGES[stageIdx + 1];
+    var gap = nextStage ? nextStage.min - points : 0;
+
+    // candidate upgrades, most valuable first:
+    // L0->L1 (already learning, one step to points) before L1->L2 before 未接觸->L0;
+    // key stations before general within the same kind.
+    var cands = [];
+    STATIONS.forEach(function(s){
+      var lv = state[s.id];
+      if (lv === undefined || lv >= 3) return;
+      var gain = pointsFor(s, lv + 1) - pointsFor(s, lv);
+      var kind = lv === 1 ? 0 : (lv === 2 ? 1 : 2);
+      cands.push({ s:s, from:lv, to:lv + 1, gain:gain, kind:kind });
+    });
+    cands.sort(function(a, b){
+      if (a.kind !== b.kind) return a.kind - b.kind;
+      if (a.s.key !== b.s.key) return a.s.key ? -1 : 1;
+      return b.gain - a.gain;
+    });
+
+    var items = [];
+    if (!nextStage){
+      items.push({ html:"<b>值班負責人（L3）訓練</b><span>積分已達儲備幹部，下一步練全場分配、品質確認、客訴初步處理與閉店結清，通過值班驗收後另有值班加給。</span>", gain:"" });
+    }
+    cands.slice(0, 3).forEach(function(c){
+      var reaches = nextStage && c.gain >= gap && gap > 0;
+      var verb = c.from === 0 ? "開始學" : (c.from === 1 ? "練到能獨立" : "練到能教新人");
+      var note = reaches
+        ? "光是這一站，就足以跨進「" + nextStage.name + "」。"
+        : (c.from === 0 ? "先從跟做開始，排進工作時間學。" :
+           c.from === 1 ? "尖峰實作驗收通過，就正式計分。" :
+           "能教新人、代理負責人，備援能力再升級。");
+      items.push({
+        html:"<b>" + c.s.name + " " + LEVELS[c.from].label + " → " + LEVELS[c.to].label + "</b><span>" + verb + "。" + note + "</span>",
+        gain: c.gain > 0 ? "+" + c.gain + " 分" : "先打基礎"
+      });
+    });
+    if (items.length === 0){
+      items.push({ html:"<b>八站全數 L2</b><span>所有站位都可備援教學，下一步是值班負責人（L3）與帶新人。</span>", gain:"" });
+    }
+    return items;
+  }
+
+  function render(){
+    var r = compute();
+    var stageIdx = stageOf(r.points);
+    var stage = STAGES[stageIdx];
+    var nextStage = STAGES[stageIdx + 1];
+    var complete = r.filled === STATIONS.length;
+
+    els.pickProgress.textContent = "已填 " + r.filled + " / " + STATIONS.length + " 站";
+    els.stageName.textContent = r.filled === 0 ? "尚未開始" : stage.name;
+    els.totalPoints.textContent = r.points;
+    els.stageDesc.textContent = r.filled === 0
+      ? "先逐站點選你的程度，這裡會自動算出你目前的階段。"
+      : stage.desc;
+
+    if (!complete && r.filled > 0){
+      els.incomplete.hidden = false;
+      els.incomplete.textContent = "還差 " + (STATIONS.length - r.filled) + " 站沒填——填完 8 站，結果才完整。";
+    } else {
+      els.incomplete.hidden = true;
+    }
+
+    // progress within current stage toward next
+    var pct, left, right;
+    if (!nextStage){
+      pct = 100;
+      left = "已達最高階段門檻（18 分）";
+      right = "下一步：L3 值班負責人";
+    } else {
+      var span = nextStage.min - stage.min;
+      pct = Math.min(100, Math.round(((r.points - stage.min) / span) * 100));
+      left = stage.name + " " + r.points + " 分";
+      right = "距「" + nextStage.name + "」還差 " + (nextStage.min - r.points) + " 分";
+    }
+    els.fill.style.width = pct + "%";
+    els.bar.setAttribute("aria-valuenow", pct);
+    els.pLeft.innerHTML = "<b>" + left + "</b>";
+    els.pRight.textContent = right;
+
+    STAGES.forEach(function(_, i){
+      document.getElementById("rung-" + i).classList.toggle("current", r.filled > 0 && i === stageIdx);
+    });
+
+    var bonus = Math.min(r.points * PER_POINT, BONUS_CAP);
+    els.independent.innerHTML = r.independent + "<small> 站</small>";
+    els.teach.innerHTML = r.teach + "<small> 站</small>";
+    els.learning.innerHTML = r.learning + "<small> 站</small>";
+    els.bonus.textContent = money(bonus);
+    els.salary.textContent = money(BASE_SALARY + bonus);
+
+    els.nextList.innerHTML = r.filled === 0
+      ? '<li><span class="arrow">→</span><span>填完站位後，這裡會依你的現況排出最值得先學的站。</span></li>'
+      : nextSteps(r.points).map(function(it){
+          return '<li><span class="arrow">→</span>' + it.html +
+            (it.gain ? '<span class="gain">' + it.gain + "</span>" : "") + "</li>";
+        }).join("");
+
+    els.barInfo.innerHTML = r.filled === 0
+      ? '<span class="muted">開始逐站點選，底部會自動統計。</span>'
+      : "已填 <b>" + r.filled + "/8</b> 站・自評 <b>" + r.points + " 分</b>・<b>" + stage.name + "</b>" +
+        (nextStage ? '<span class="muted">（距' + nextStage.name + "差 " + (nextStage.min - r.points) + " 分）</span>" : "");
+  }
+
+  /* ---------- interactions ---------- */
+  groupsEl.addEventListener("click", function(e){
+    var btn = e.target.closest(".opt");
+    if (!btn) return;
+    var sid = btn.getAttribute("data-station");
+    var lv = parseInt(btn.getAttribute("data-level"), 10);
+    state[sid] = lv;
+    var card = document.getElementById("card-" + sid);
+    card.classList.add("done");
+    card.querySelectorAll(".opt").forEach(function(b){
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+    render();
+  });
+
+  document.getElementById("barBtn").addEventListener("click", function(){
+    document.getElementById("result").scrollIntoView({ behavior:"smooth", block:"start" });
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", function(){
+    state = {};
+    document.querySelectorAll(".station").forEach(function(c){ c.classList.remove("done"); });
+    document.querySelectorAll(".opt").forEach(function(b){ b.setAttribute("aria-pressed", "false"); });
+    document.getElementById("copyOk").style.display = "none";
+    render();
+    window.scrollTo({ top:0, behavior:"smooth" });
+  });
+
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    var r = compute();
+    var stage = STAGES[stageOf(r.points)];
+    var name = document.getElementById("empName").value.trim();
+    var today = new Date();
+    var dateStr = today.getFullYear() + "/" + (today.getMonth() + 1) + "/" + today.getDate();
+    var lines = [];
+    lines.push("【砂舟員工職能自評】" + (name ? name + "・" : "") + dateStr);
+    STATIONS.forEach(function(s){
+      var lv = state[s.id];
+      lines.push("・" + s.name + "：" + (lv === undefined ? "（未填）" : LEVELS[lv].short) +
+        "（" + (lv === undefined ? 0 : pointsFor(s, lv)) + " 分）");
+    });
+    lines.push("自評積分：" + r.points + " 分，階段：" + stage.name +
+      "（已填 " + r.filled + "/8 站）");
+    lines.push("※ 自評不代表正式評分，正式等級與積分以主管評鑑與認證為準。");
+    var text = lines.join("\n");
+
+    function done(){
+      var ok = document.getElementById("copyOk");
+      ok.style.display = "inline";
+      setTimeout(function(){ ok.style.display = "none"; }, 4000);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+    } else { fallback(); }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch (err) {}
+      document.body.removeChild(ta);
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
