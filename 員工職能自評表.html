@@ -57,7 +57,7 @@
     font-family:"Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
     font-size:16px;
     line-height:1.6;
-    padding-bottom:calc(96px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    padding-bottom:calc(128px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
   }
   .wrap{max-width:880px;width:100%;margin:0 auto;padding:20px 16px 8px}
   h1,h2{font-family:"Noto Serif TC","Noto Sans TC",serif;line-height:1.3;margin:0}
@@ -578,25 +578,29 @@
              independent:independent, teach:teach, learning:learning };
   }
 
-  function nextSteps(points, keyL1){
+  function nextSteps(points, keyL1, keyPoints, genPoints){
     var stageIdx = stageOf(points, keyL1);
     var nextStage = STAGES[stageIdx + 1];
     var gap = nextStage ? Math.max(0, nextStage.min - points) : 0;
 
-    // candidate upgrades, most valuable first:
-    // L0->L1 (already learning, one step to points) before L1->L2 before 未接觸->L0;
-    // key stations before general within the same kind.
+    // candidate upgrades, most valuable first, by actual allowance gain
+    // under the split caps, then key stations, then points gained.
+    function allowance(kp, gp){ return Math.min(kp * PER_POINT, KEY_CAP) + Math.min(gp * PER_POINT, GEN_CAP); }
+    var curAllowance = allowance(keyPoints || 0, genPoints || 0);
     var cands = [];
     STATIONS.forEach(function(s){
       var lv = state[s.id];
       if (lv === undefined || lv >= 3) return;
       var gain = pointsFor(s, lv + 1) - pointsFor(s, lv);
       var kind = lv === 1 ? 0 : (lv === 2 ? 1 : 2);
-      cands.push({ s:s, from:lv, to:lv + 1, gain:gain, kind:kind });
+      var moneyGain = allowance((keyPoints || 0) + (s.key ? gain : 0),
+                                (genPoints || 0) + (s.key ? 0 : gain)) - curAllowance;
+      cands.push({ s:s, from:lv, to:lv + 1, gain:gain, kind:kind, moneyGain:moneyGain });
     });
     cands.sort(function(a, b){
-      if (a.kind !== b.kind) return a.kind - b.kind;
+      if (a.moneyGain !== b.moneyGain) return b.moneyGain - a.moneyGain;
       if (a.s.key !== b.s.key) return a.s.key ? -1 : 1;
+      if (a.kind !== b.kind) return a.kind - b.kind;
       return b.gain - a.gain;
     });
 
@@ -617,7 +621,7 @@
            "能教新人、代理負責人，備援能力再升級。");
       items.push({
         html:"<b>" + c.s.name + " " + LEVELS[c.from].label + " → " + LEVELS[c.to].label + "</b><span>" + verb + "。" + note + "</span>",
-        gain: c.gain > 0 ? "+" + c.gain + " 分" : "先打基礎"
+        gain: c.gain > 0 ? "+" + c.gain + " 分" + (c.moneyGain > 0 ? "・加給 +" + money(c.moneyGain) : "・加給已達該池上限") : "先打基礎" + (c.s.key ? "（關鍵站）" : "")
       });
     });
     if (items.length === 0){
@@ -711,7 +715,7 @@
 
     els.nextList.innerHTML = r.filled === 0
       ? '<li><span class="arrow">→</span><span>填完站位後，這裡會依你的現況排出最值得先學的站。</span></li>'
-      : nextSteps(r.points, r.keyL1).map(function(it){
+      : nextSteps(r.points, r.keyL1, r.keyPoints, r.genPoints).map(function(it){
           return '<li><span class="arrow">→</span>' + it.html +
             (it.gain ? '<span class="gain">' + it.gain + "</span>" : "") + "</li>";
         }).join("");
