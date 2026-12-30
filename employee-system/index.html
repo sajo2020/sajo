@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7f1d1d">
+  <title>砂舟員工職能與獎金系統</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <div class="brand-mark" aria-hidden="true">砂舟</div>
+      <div>
+        <p class="eyebrow">SAJO CHICKEN RICE</p>
+        <h1>員工職能與獎金系統</h1>
+        <p class="lede">看見自己現在的位置，也看見下一步學會哪一站、正式積分與獎金占比如何連動。</p>
+      </div>
+      <button id="logoutButton" class="ghost-button hidden" type="button">登出</button>
+    </header>
+
+    <div id="statusBanner" class="banner" role="status">正在確認登錄狀態…</div>
+
+    <section id="loginCard" class="card login-card hidden">
+      <h2>用 LINE 登錄</h2>
+      <p>第一次登錄後，管理員會把你的 LINE 身分綁定到正確的員工資料。綁定完成前，看不到任何人的薪資或獎金資料。</p>
+      <button id="lineLoginButton" class="line-button" type="button">使用 LINE 登錄</button>
+      <p class="small">自評只用來了解自己的位置；正式積分、階段、技能加給與獎金占比，以主管尖峰實作評鑑與認證為準。</p>
+    </section>
+
+    <section id="pendingCard" class="card hidden">
+      <h2>等待管理員綁定</h2>
+      <p id="pendingText">你的 LINE 已登錄成功，但尚未綁定員工資料。請通知管理員完成綁定後重新整理。</p>
+    </section>
+
+    <div id="appView" class="hidden">
+      <section class="card identity-card">
+        <div>
+          <p class="eyebrow">目前登錄</p>
+          <h2 id="employeeName">—</h2>
+          <p id="employeeMeta" class="muted">—</p>
+        </div>
+        <span id="roleBadge" class="badge">員工</span>
+      </section>
+
+      <section class="summary-grid" aria-label="個人摘要">
+        <article class="stat-card">
+          <span>正式積分</span>
+          <strong id="formalPoints">0</strong>
+          <small id="formalStage">學習員</small>
+        </article>
+        <article class="stat-card">
+          <span>自評積分</span>
+          <strong id="selfPoints">0</strong>
+          <small>不直接決定薪資與獎金</small>
+        </article>
+        <article class="stat-card">
+          <span>技能加給試算</span>
+          <strong id="skillAllowance">$0</strong>
+          <small id="formulaSalary">公式月薪 $31,000</small>
+        </article>
+        <article class="stat-card">
+          <span>員工池總積分</span>
+          <strong id="teamPoints">0</strong>
+          <small id="teamCount">合格 0 人</small>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <h2>逐站自評與正式等級</h2>
+            <p>點選你的自評程度；每站右側同時顯示主管核定的正式等級。</p>
+          </div>
+          <span id="assessmentStatus" class="badge neutral">尚未送出</span>
+        </div>
+        <div id="stationList" class="station-list"></div>
+        <label class="field">
+          <span>想跟主管說的話（選填）</span>
+          <textarea id="assessmentNote" rows="3" placeholder="例如：我想先學煮雞，希望安排跟做時間。"></textarea>
+        </label>
+        <div class="button-row">
+          <button id="saveDraftButton" class="secondary-button" type="button">儲存草稿</button>
+          <button id="submitAssessmentButton" class="primary-button" type="button">送出給主管</button>
+        </div>
+        <div id="nextSuggestions" class="suggestions"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <h2>我的獎金占比試算</h2>
+            <p>依正式積分與全體正式總積分自動連動；自評改變不會直接改變獎金。</p>
+          </div>
+          <span id="bonusMonthLabel" class="badge neutral">本月</span>
+        </div>
+        <div class="form-grid">
+          <label class="field">
+            <span>月份</span>
+            <input id="bonusMonth" type="month">
+          </label>
+          <label class="field">
+            <span>每月雞量（支）</span>
+            <input id="chickenCount" type="number" min="0" step="1" value="740">
+          </label>
+          <label class="field">
+            <span>品質與信譽分數</span>
+            <input id="qualityScore" type="number" min="0" max="100" step="1" value="90">
+          </label>
+          <label class="check-field">
+            <input id="majorIncident" type="checkbox">
+            <span>本月有重大食安事件</span>
+          </label>
+        </div>
+        <div class="bonus-result">
+          <div><span>獎金池</span><strong id="grossPool">$0</strong></div>
+          <div><span>員工池 80%</span><strong id="employeePool">$0</strong></div>
+          <div><span>我的占比</span><strong id="myShare">0%</strong></div>
+          <div><span>我的預估獎金</span><strong id="myBonus">$0</strong></div>
+        </div>
+        <p id="lockedBonusText" class="small"></p>
+      </section>
+
+      <section id="supervisorCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>主管核定</h2>
+            <p>依尖峰實作與食安標準核定；預設次月生效。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <div class="form-grid">
+          <label class="field"><span>員工</span><select id="certEmployee"></select></label>
+          <label class="field"><span>站位</span><select id="certStation"></select></label>
+          <label class="field"><span>正式等級</span><select id="certLevel"></select></label>
+          <label class="field"><span>狀態</span>
+            <select id="certStatus">
+              <option value="active">正常計分</option>
+              <option value="paused">暫停計分</option>
+              <option value="revoked">撤銷</option>
+            </select>
+          </label>
+          <label class="field"><span>評鑑日期</span><input id="certDate" type="date"></label>
+          <label class="field"><span>生效月份</span><input id="certEffectiveMonth" type="month"></label>
+          <label class="check-field"><input id="certFoodSafety" type="checkbox" checked><span>食安通過</span></label>
+          <label class="field"><span>差距／回饋</span><input id="certGap" type="text" placeholder="未通過時寫具體差距"></label>
+        </div>
+        <button id="certifyButton" class="primary-button" type="button">核定正式等級</button>
+        <div id="teamTable" class="table-wrap"></div>
+      </section>
+
+      <section id="adminCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>管理員：綁定 LINE 身分</h2>
+            <p>員工第一次用 LINE 登錄後，會出現在待綁定清單。</p>
+          </div>
+          <span class="badge">管理員</span>
+        </div>
+        <div class="form-grid">
+          <label class="field"><span>待綁定 LINE 身分</span><select id="unboundIdentity"></select></label>
+          <label class="field"><span>綁定到員工</span><select id="bindEmployee"></select></label>
+        </div>
+        <button id="bindButton" class="primary-button" type="button">完成綁定</button>
+      </section>
+
+      <section id="bonusAdminCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>主管／管理員：月底獎金結算</h2>
+            <p>先預覽全員正式積分、占比與金額；鎖定後不能直接覆寫。</p>
+          </div>
+          <span class="badge">月底結算</span>
+        </div>
+        <div id="participantInputs" class="participant-inputs"></div>
+        <h3>管理池值班天數</h3>
+        <div id="dutyInputs" class="participant-inputs"></div>
+        <div class="button-row">
+          <button id="previewBonusButton" class="secondary-button" type="button">預覽全員結算</button>
+          <button id="lockBonusButton" class="danger-button" type="button">鎖定這個月份</button>
+        </div>
+        <div id="bonusPreview" class="table-wrap"></div>
+      </section>
+    </div>
+
+    <footer>
+      <p>正式積分以主管評鑑與認證為準；獎金以每月鎖定結算為準。</p>
+    </footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
