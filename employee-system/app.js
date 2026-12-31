@@ -38,6 +38,7 @@ const state = {
   selfLevels: {},
   formalLevels: {},
   assessmentStatus: 'draft',
+  assessmentReview: null,
   bonusContext: null,
   members: [],
   settings: null,
@@ -545,6 +546,20 @@ function goAdminGroup(group) {
   switchTab('admin');
 }
 
+function goAdminCard(group, cardId) {
+  state.adminGroup = group;
+  switchTab('admin');
+  window.setTimeout(() => {
+    const card = $(cardId);
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    card.classList.remove('card-flash');
+    void card.offsetWidth;
+    card.classList.add('card-flash');
+    window.setTimeout(() => card.classList.remove('card-flash'), 2600);
+  }, 80);
+}
+
 function renderAdminReminders() {
   const isSupervisor = ['supervisor', 'admin'].includes(state.employee?.role);
   const reminders = state.adminReminders;
@@ -556,35 +571,134 @@ function renderAdminReminders() {
   card.classList.toggle('hidden', !isSupervisor || total <= 0);
   if (!isSupervisor || total <= 0) { $('adminReminderList').innerHTML = ''; return; }
   $('adminReminderBadge').textContent = `${total} 件待處理`;
-  const group = (title, items, groupName) => items.length ? `
+  const leaves = reminders.pending_leaves ?? [];
+  const assessments = reminders.submitted_assessments ?? [];
+  const unbound = reminders.unbound_identities ?? [];
+  const summary = [
+    leaves.length ? `待審請假 ${leaves.length} 件` : '',
+    assessments.length ? `自評送件 ${assessments.length} 件` : '',
+    unbound.length ? `待綁定 LINE ${unbound.length} 件` : '',
+  ].filter(Boolean).join('・');
+  const itemButton = (text, group, cardId) =>
+    `<li><button type="button" class="reminder-item" data-reminder-group="${group}" data-reminder-card="${cardId}"><span>${text}</span><span class="reminder-go">前往處理 ›</span></button></li>`;
+  const group = (title, items) => items.length ? `
     <div class="reminder-group">
       <h3>${title}（${items.length}）</h3>
-      <ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul>
-      <button type="button" class="secondary-button" data-reminder-go="${groupName}">前往處理</button>
+      <ul>${items.join('')}</ul>
     </div>` : '';
   $('adminReminderList').innerHTML =
-    group('待審請假', (reminders.pending_leaves ?? []).map((leave) =>
-      `${escapeHtml(leave.employee_name)}｜${escapeHtml(leave.leave_date)} ${leaveTypeLabel(leave.leave_type)}`), 'attendance')
-    + group('已送出自評', (reminders.submitted_assessments ?? []).map((item) =>
-      `${escapeHtml(item.employee_name)}｜${formatDateTime(item.submitted_at)} 送出`), 'certify')
-    + group('待綁定 LINE', (reminders.unbound_identities ?? []).map((item) =>
-      `${escapeHtml(item.display_name ?? '（無顯示名稱）')}｜${formatDateTime(item.created_at)} 首次登錄`), 'people');
-  document.querySelectorAll('[data-reminder-go]').forEach((button) => {
-    button.addEventListener('click', () => goAdminGroup(button.dataset.reminderGo));
+    `<p class="reminder-summary">${escapeHtml(summary)}，點每一件直接跳到處理位置。</p>`
+    + group('待審請假', leaves.map((leave) => itemButton(
+      `${escapeHtml(leave.employee_name)}｜${escapeHtml(leave.leave_date)} ${leaveTypeLabel(leave.leave_type)}`,
+      'attendance', 'appraisalCard')))
+    + group('自評送件待審核', assessments.map((item) => itemButton(
+      `${escapeHtml(item.employee_name)}｜${formatDateTime(item.submitted_at)} 送出`,
+      'certify', 'submittedAssessmentsCard')))
+    + group('待綁定 LINE', unbound.map((item) => itemButton(
+      `${escapeHtml(item.display_name ?? '（無顯示名稱）')}｜${formatDateTime(item.created_at)} 首次登錄`,
+      'people', 'adminCard')));
+  document.querySelectorAll('[data-reminder-card]').forEach((button) => {
+    button.addEventListener('click', () =>
+      goAdminCard(button.dataset.reminderGroup, button.dataset.reminderCard));
   });
+}
+
+function renderAssessmentReview() {
+  const banner = $('assessmentReviewBanner');
+  const review = state.assessmentReview;
+  if (!review?.review_decision) {
+    banner.className = 'assessment-review-banner hidden';
+    banner.innerHTML = '';
+    return;
+  }
+  const approved = review.review_decision === 'approved';
+  banner.className = `assessment-review-banner ${approved ? 'approved' : 'returned'}`;
+  banner.innerHTML = `
+    <strong>${approved ? '主管已核可你的自評' : '主管退件：請依回覆補強後重新送出'}</strong>
+    ${review.review_message ? `<p>${escapeHtml(review.review_message)}</p>` : ''}
+    <p class="small">${escapeHtml(review.reviewer_name ?? '主管')}｜${formatDateTime(review.reviewed_at)}</p>`;
+}
+
+async function reviewAssessment(employeeId, decision) {
+  const textarea = document.querySelector(`[data-review-message="${employeeId}"]`);
+  const message = textarea?.value.trim() ?? '';
+  if (decision === 'returned' && !message) {
+    setStatus('退件必須填寫回覆訊息，說明需補強之處。', 'error');
+    textarea?.focus();
+    return;
+  }
+  if (state.demo) {
+    const item = state.submittedAssessments.find((entry) => entry.employee_id === employeeId);
+    if (item) {
+      item.review_decision = decision;
+      item.review_message = message || null;
+      item.reviewed_at = new Date().toISOString();
+      item.reviewer_name = state.employee.display_name;
+    }
+    if (state.adminReminders) {
+      const before = state.adminReminders.submitted_assessments?.length ?? 0;
+      state.adminReminders.submitted_assessments =
+        (state.adminReminders.submitted_assessments ?? []).filter((entry) => entry.employee_id !== employeeId);
+      state.adminReminders.total -= before - state.adminReminders.submitted_assessments.length;
+    }
+    renderAll();
+    setStatus(decision === 'approved' ? '示範模式：已模擬核可並回覆員工。' : '示範模式：已模擬退件並回覆員工。', 'success');
+    return;
+  }
+  const { data, error } = await supabase.rpc('review_self_assessment', {
+    p_employee_id: employeeId,
+    p_decision: decision,
+    p_message: message || null,
+  });
+  if (error) throw error;
+  state.submittedAssessments = data ?? [];
+  const { data: reminders, error: remindersError } = await supabase.rpc('get_admin_reminders');
+  if (!remindersError) state.adminReminders = reminders;
+  renderAll();
+  setStatus(decision === 'approved' ? '已核可，員工在自評分頁看得到你的回覆。' : '已退件，員工在自評分頁看得到補強說明。', 'success');
 }
 
 function renderSubmittedAssessments() {
   const list = state.submittedAssessments ?? [];
-  $('submittedAssessmentsList').innerHTML = list.length ? list.map((item) => `
+  // 保留主管正在輸入的回覆文字，避免重繪時被洗掉。
+  const drafts = {};
+  document.querySelectorAll('[data-review-message]').forEach((textarea) => {
+    drafts[textarea.dataset.reviewMessage] = textarea.value;
+  });
+  $('submittedAssessmentsList').innerHTML = list.length ? list.map((item) => {
+    const reviewed = Boolean(item.review_decision);
+    const approved = item.review_decision === 'approved';
+    return `
     <article class="submitted-assessment">
-      <h3>${escapeHtml(item.employee_name)}</h3>
+      <h3>${escapeHtml(item.employee_name)}
+        ${reviewed
+          ? `<span class="badge ${approved ? 'badge-approved' : 'badge-returned'}">${approved ? '已核可' : '已退件'}</span>`
+          : '<span class="badge neutral">待審核</span>'}
+      </h3>
       <p class="small">送出時間：${formatDateTime(item.submitted_at)}${item.note ? `｜備註：${escapeHtml(item.note)}` : ''}</p>
       <ul>${STATIONS.map((station) =>
         `<li>${escapeHtml(station.name)}：${escapeHtml(levelName(item.items?.[station.code] ?? 'not_exposed'))}</li>`).join('')}
       </ul>
-    </article>`).join('')
+      ${reviewed ? `<p class="small">審核回覆：${escapeHtml(item.reviewer_name ?? '主管')}｜${formatDateTime(item.reviewed_at)}${item.review_message ? `｜${escapeHtml(item.review_message)}` : ''}</p>` : ''}
+      <div class="assessment-review-form">
+        <label class="field">
+          <span>${reviewed ? '重新審核回覆（改判時填寫）' : '審核回覆訊息'}</span>
+          <textarea rows="2" data-review-message="${escapeHtml(item.employee_id)}"
+            placeholder="核可原因，或退件需補強之處（退件必填）">${escapeHtml(drafts[item.employee_id] ?? '')}</textarea>
+        </label>
+        <div class="button-row">
+          <button type="button" class="primary-button" data-review-decision="approved" data-review-employee="${escapeHtml(item.employee_id)}">核可</button>
+          <button type="button" class="secondary-button" data-review-decision="returned" data-review-employee="${escapeHtml(item.employee_id)}">退件</button>
+        </div>
+      </div>
+    </article>`;
+  }).join('')
     : '<p class="small">目前沒有員工送出自評。員工在「自評」分頁送出後，會出現在這裡並在首頁提醒。</p>';
+  document.querySelectorAll('[data-review-decision]').forEach((button) => {
+    button.addEventListener('click', () =>
+      reviewAssessment(button.dataset.reviewEmployee, button.dataset.reviewDecision)
+        .catch((error) => setStatus(error.message, 'error')));
+  });
 }
 
 function renderAll() {
@@ -638,6 +752,7 @@ function renderAll() {
   renderContentAdmin();
   renderAdminReminders();
   renderSubmittedAssessments();
+  renderAssessmentReview();
   renderTodayOverview();
   applyTab();
 }
@@ -671,6 +786,9 @@ async function loadAppData() {
 
   state.selfLevels = {};
   state.assessmentStatus = assessment?.status ?? 'draft';
+  state.assessmentReview = null;
+  const { data: review, error: reviewError } = await supabase.rpc('get_my_self_assessment_review');
+  if (!reviewError) state.assessmentReview = review;
   $('assessmentNote').value = assessment?.note ?? '';
   if (assessment) {
     const { data: items, error } = await supabase
@@ -838,6 +956,7 @@ function initDemo() {
   state.submittedAssessments = [{
     employee_id: 'demo-wife', employee_name: '老闆娘（示範）',
     submitted_at: new Date().toISOString(), note: '示範備註',
+    review_decision: null, review_message: null, reviewed_at: null, reviewer_name: null,
     items: { chopping: 'l1', chicken_cooking: 'not_exposed', prep_sauce: 'not_exposed', rice: 'l1', noodles: 'l2', drinks: 'l2', cashier_pickup: 'l2', inventory: 'l1' },
   }];
   state.adminReminders = {
@@ -855,6 +974,7 @@ function initDemo() {
 async function saveAssessment(submit) {
   if (state.demo) {
     state.assessmentStatus = submit ? 'submitted' : 'draft';
+    state.assessmentReview = null;
     renderAll();
     setStatus(submit ? '示範模式：已模擬送出給主管。' : '示範模式：已模擬儲存草稿。', 'success');
     return;
@@ -866,6 +986,7 @@ async function saveAssessment(submit) {
   });
   if (error) throw error;
   state.assessmentStatus = submit ? 'submitted' : 'draft';
+  state.assessmentReview = null;
   renderAll();
   setStatus(submit ? '自評已送出給主管。' : '自評草稿已儲存。', 'success');
 }

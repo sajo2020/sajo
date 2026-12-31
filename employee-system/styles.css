@@ -357,3 +357,21 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
 .submitted-assessment { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-top: 12px; }
 .submitted-assessment h3 { margin: 0 0 4px; }
 .submitted-assessment ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.7; }
+
+.assessment-review-banner { border-radius: 14px; padding: 14px; margin: 12px 0; border: 1px solid var(--line); }
+.assessment-review-banner p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.assessment-review-banner.approved { background: #eef7ee; border-color: #9ccc9c; }
+.assessment-review-banner.returned { background: #fdf0f0; border-color: #e8a49e; }
+.assessment-review-form { margin-top: 12px; }
+.badge.badge-approved { background: #dcefd8; color: #256b25; }
+.badge.badge-returned { background: #f8d7d4; color: #8c2f2f; }
+
+.reminder-summary { font-weight: 800; color: var(--brand-dark); margin: 4px 0 10px; }
+.reminder-group ul { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 8px; }
+.reminder-item {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  text-align: left; background: #fff7e6; border: 1px solid var(--gold); border-radius: 12px;
+  padding: 12px 14px; font-size: 15px; font-weight: 700; color: var(--ink); cursor: pointer;
+}
+.reminder-go { color: var(--brand); font-weight: 900; white-space: nowrap; }
+.card-flash { outline: 3px solid var(--gold); outline-offset: 2px; transition: outline-color .3s; }
