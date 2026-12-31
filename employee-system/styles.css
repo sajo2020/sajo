@@ -269,3 +269,7 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
   .station-list { grid-template-columns: repeat(3, 1fr); }
   .form-grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* 今日工作小提示（登入提醒） */
+.tip-card { border-top: 4px solid var(--gold); background: linear-gradient(180deg, #fffaf1, var(--surface)); }
+.tip-main { margin: 12px 0 8px; font-size: 18px; font-weight: 900; line-height: 1.7; color: var(--brand); }

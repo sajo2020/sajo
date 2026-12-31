@@ -51,6 +51,7 @@ const state = {
   checklists: { opening: null, closing: null },
   checklistKind: 'opening',
   dailyReports: null,
+  loginActivity: null,
 };
 
 const demoEmployees = [
@@ -166,6 +167,46 @@ function renderSummary() {
       +${item.pointsGain} 分，技能加給預估 +${money(item.allowanceGain)}</li>`).join('')}</ol>`
       : '<p>八站都已達 L2。</p>'}
   `;
+}
+
+// 通用工作提示（品質／食安／回報／交接），依日期輪替一則；
+// 主提示固定為依正式等級建議的下一個學習目標，將來與 SOP 內容同步。
+const GENERAL_WORK_TIPS = [
+  '品質：出餐前多看一眼——份量、醬料是否均勻，客人拿到的是我們的心意。',
+  '食安：接觸食材前先洗手，生熟食分開，食材標示日期、過期不用。',
+  '回報：遇到異常先記錄、再回報值班負責人，不要自己默默處理完就算了。',
+  '交接：交班時講清楚未完成事項與數量，讓下一班不用猜。',
+  '服務：需要客人等待時，先告知大約時間，客人最怕不知道要等多久。',
+  '訂單：所有訂單都留在系統裡，不放口袋、不靠記憶，避免漏單。',
+  '整潔：隨手擦檯面、隨手歸位，尖峰時才不會手忙腳亂找東西。',
+];
+
+function taipeiDayIndex() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+  const [year, month, day] = parts.split('-').map(Number);
+  return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+}
+
+function renderWorkTip() {
+  const suggestions = nextStationSuggestions(state.formalLevels);
+  if (suggestions.length) {
+    const next = suggestions[0];
+    const requirement = next.toLevel === 'l2'
+      ? '能教新人並驗收'
+      : '尖峰能獨立完成並通過實作驗收';
+    const allowance = next.allowanceGain > 0
+      ? `，技能加給預估 +${money(next.allowanceGain)}`
+      : '，積分與獎金占比也會跟著提升';
+    $('workTipMain').textContent =
+      `今天的小目標：往「${next.stationName}」${levelName(next.toLevel)} 邁進——${requirement}（+${next.pointsGain} 分${allowance}）。練習時對照 SOP 分頁的位階要求，找機會跟做或請主管驗收。`;
+  } else {
+    $('workTipMain').textContent =
+      '八站都已達 L2，今天把經驗傳下去：帶一位夥伴練習一站、幫忙驗收品質，傳承也是你的級別的一部分。';
+  }
+  $('workTipGeneral').textContent =
+    `今日提醒：${GENERAL_WORK_TIPS[taipeiDayIndex() % GENERAL_WORK_TIPS.length]}`;
 }
 
 function renderBonus() {
@@ -332,11 +373,13 @@ function renderAll() {
   $('todayOverviewCard').classList.toggle('hidden', !isSupervisor);
   $('chickenCountCard').classList.toggle('hidden', !isSupervisor);
   $('dailyReportCard').classList.toggle('hidden', !isSupervisor);
+  $('loginActivityCard').classList.toggle('hidden', !isSupervisor);
   $('saveChickenTargetButton').classList.toggle('hidden', state.employee.role !== 'admin');
   $('checklistResetButton').classList.toggle('hidden', !isSupervisor);
   if (state.activeTab === 'admin' && !isSupervisor) state.activeTab = 'home';
   renderStations();
   renderSummary();
+  renderWorkTip();
   renderBonus();
   renderEmployeeOptions();
   renderTeamTable();
@@ -348,6 +391,7 @@ function renderAll() {
   renderSop();
   renderMonthlyGoal();
   renderDailyReports();
+  renderLoginActivity();
   renderChecklist();
   renderTodayOverview();
   applyTab();
@@ -424,6 +468,31 @@ async function loadAppData() {
   renderAll();
 }
 
+// 登入綁定成功後記錄一次登入事件（同一 session 只呼叫一次；
+// 後端另有 5 分鐘防重複）。失敗（含 migration 006 未執行）直接吞掉，不影響使用。
+async function recordLoginOnce() {
+  if (state.demo || !state.employee) return;
+  const key = `sajo-login-recorded:${state.employee.id}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+  } catch { /* sessionStorage 不可用時仍嘗試記錄，後端會防重複 */ }
+  try {
+    const { data, error } = await supabase.rpc('record_login', {
+      p_user_agent: (navigator.userAgent || '').slice(0, 500) || null,
+    });
+    if (error || !data?.recorded) return;
+    // 主管/管理員自己的這次登入要即時出現在紀錄卡，重新抓一次。
+    if (['supervisor', 'admin'].includes(state.employee.role)) {
+      const { data: activity, error: activityError } = await supabase.rpc('list_login_activity');
+      if (!activityError) {
+        state.loginActivity = activity;
+        renderLoginActivity();
+      }
+    }
+  } catch { /* 記錄失敗不影響系統使用 */ }
+}
+
 async function handleSession(session) {
   state.user = session?.user ?? null;
   if (!state.user) {
@@ -453,6 +522,7 @@ async function handleSession(session) {
   state.activeTab = 'home';
   showOnly('app');
   await loadAppData();
+  await recordLoginOnce();
   setStatus('已登錄，正式積分與獎金占比已依目前資料更新。', 'success');
 }
 
@@ -494,6 +564,18 @@ function initDemo() {
     today: new Date().toISOString().slice(0, 10), today_submitted: false,
     month_revenue: 512340, month_expense: 186500, month_reported_days: 16,
     reports: [{ work_date: new Date().toISOString().slice(0, 10), revenue: 34210, expense: 11200, chicken_count: 34, manager_log: '示範日誌', submitted_by_name: '吳耿誌（示範）' }],
+  };
+  state.loginActivity = {
+    today: new Date().toISOString().slice(0, 10),
+    employees: demoEmployees.map((employee, index) => ({
+      employee_id: employee.id, display_name: employee.display_name,
+      role: employee.role, active: true,
+      last_login_at: index === 0 ? new Date().toISOString() : null,
+      today_count: index === 0 ? 2 : 0,
+      month_count: index === 0 ? 18 : 0,
+      total_count: index === 0 ? 18 : 0,
+    })),
+    recent_events: [{ display_name: '吳耿誌（示範）', logged_in_at: new Date().toISOString() }],
   };
   state.activeTab = 'home';
   showOnly('app');
@@ -720,6 +802,8 @@ async function loadExpansionData() {
     if (!listError) state.payroll = payroll;
     const { data: reports, error: reportError } = await supabase.rpc('list_daily_reports');
     if (!reportError) state.dailyReports = reports;
+    const { data: loginActivity, error: loginError } = await supabase.rpc('list_login_activity');
+    if (!loginError) state.loginActivity = loginActivity;
   }
 }
 
@@ -1297,6 +1381,44 @@ function renderTodayOverview() {
 }
 
 
+function renderLoginActivity() {
+  if (!['supervisor', 'admin'].includes(state.employee?.role)) return;
+  const data = state.loginActivity;
+  if (!data) {
+    $('loginActivityStatus').textContent = '尚未啟用：執行 migration 006 後即可追蹤員工登入時間與次數。';
+    $('loginActivityTable').innerHTML = '';
+    $('loginEventsTable').innerHTML = '';
+    return;
+  }
+  const employees = data.employees ?? [];
+  const todayTotal = employees.reduce((sum, row) => sum + (Number(row.today_count) || 0), 0);
+  $('loginActivityStatus').textContent =
+    `今日全員共登入 ${todayTotal} 次；次數以每次開啟系統並完成登入計算，5 分鐘內重複開啟不重複計。`;
+  $('loginActivityTable').innerHTML = employees.length ? `
+    <table>
+      <thead><tr><th>員工</th><th>角色</th><th>最後登入</th><th>今日</th><th>本月</th><th>累計</th></tr></thead>
+      <tbody>${employees.map((row) => `
+        <tr>
+          <td>${escapeHtml(row.display_name)}${row.active === false ? '（已停用）' : ''}</td>
+          <td>${roleLabel(row.role)}</td>
+          <td>${row.last_login_at ? formatDateTime(row.last_login_at) : '從未登入'}</td>
+          <td>${row.today_count ?? 0}</td>
+          <td>${row.month_count ?? 0}</td>
+          <td>${row.total_count ?? 0}</td>
+        </tr>`).join('')}</tbody>
+    </table>` : '<p class="small">尚無員工資料。</p>';
+  const events = data.recent_events ?? [];
+  $('loginEventsTable').innerHTML = events.length ? `
+    <table>
+      <thead><tr><th>員工</th><th>登入時間</th></tr></thead>
+      <tbody>${events.map((event) => `
+        <tr>
+          <td>${escapeHtml(event.display_name ?? '—')}</td>
+          <td>${formatDateTime(event.logged_in_at)}</td>
+        </tr>`).join('')}</tbody>
+    </table>` : '<p class="small">尚無登入事件，員工登入後會出現在這裡。</p>';
+}
+
 function renderDailyReports() {
   if (!['supervisor', 'admin'].includes(state.employee?.role)) return;
   const data = state.dailyReports;
@@ -1430,6 +1552,11 @@ function bindEvents() {
   });
 
   $('logoutButton').addEventListener('click', async () => {
+    try {
+      Object.keys(sessionStorage)
+        .filter((key) => key.startsWith('sajo-login-recorded:'))
+        .forEach((key) => sessionStorage.removeItem(key));
+    } catch { /* 忽略 */ }
     if (supabase) await supabase.auth.signOut();
   });
 

@@ -82,6 +82,22 @@
         </div>
       </section>
 
+      <section id="workTipCard" class="card tip-card">
+        <div class="section-head">
+          <div>
+            <h2>今日工作小提示</h2>
+            <p>依你的正式等級，建議今天往哪個學習目標前進。</p>
+          </div>
+          <span class="badge neutral">每日提醒</span>
+        </div>
+        <p id="workTipMain" class="tip-main">—</p>
+        <p id="workTipGeneral" class="small"></p>
+        <p class="small">SOP 詳細內容定版後，小提示會同步連到對應站位的 SOP；正式等級仍以主管尖峰實作評鑑為準。</p>
+        <div class="button-row">
+          <button class="secondary-button" type="button" data-go-tab="sop">對照 SOP 位階要求</button>
+        </div>
+      </section>
+
       <section id="monthlyGoalCard" class="card goal-card">
         <div class="section-head">
           <div>
@@ -293,6 +309,20 @@
         </div>
         <h3>待處理事項</h3>
         <ul id="todayTasks" class="today-tasks"></ul>
+      </section>
+
+      <section id="loginActivityCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>員工登入紀錄</h2>
+            <p>追蹤每位夥伴最後登入時間與登入次數（今日／本月／累計）；5 分鐘內重複開啟不重複計算。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <p id="loginActivityStatus" class="small"></p>
+        <div id="loginActivityTable" class="table-wrap"></div>
+        <h3>最近登入事件</h3>
+        <div id="loginEventsTable" class="table-wrap"></div>
       </section>
 
       <section id="chickenCountCard" class="card hidden">
