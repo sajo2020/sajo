@@ -44,6 +44,7 @@ const state = {
   payroll: null,
   myPayroll: null,
   editingMemberId: null,
+  activeTab: 'home',
 };
 
 const demoEmployees = [
@@ -65,6 +66,27 @@ function showOnly(view) {
   $('pendingCard').classList.toggle('hidden', view !== 'pending');
   $('appView').classList.toggle('hidden', view !== 'app');
   $('logoutButton').classList.toggle('hidden', view === 'login' || state.demo);
+}
+
+const TAB_NAMES = ['home', 'clock', 'sop', 'assess', 'money', 'admin'];
+
+function applyTab() {
+  if (!TAB_NAMES.includes(state.activeTab)) state.activeTab = 'home';
+  document.querySelectorAll('[data-tab-panel]').forEach((panel) => {
+    panel.classList.toggle('hidden', panel.dataset.tabPanel !== state.activeTab);
+  });
+  document.querySelectorAll('[data-tab]').forEach((button) => {
+    const active = button.dataset.tab === state.activeTab;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+}
+
+function switchTab(tab) {
+  if (tab === 'admin' && !['supervisor', 'admin'].includes(state.employee?.role)) tab = 'home';
+  state.activeTab = tab;
+  applyTab();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function currentMonthValue(offset = 0) {
@@ -125,6 +147,12 @@ function renderSummary() {
   $('assessmentStatus').textContent = state.assessmentStatus === 'submitted' ? '已送出給主管' : '草稿／尚未送出';
 
   const suggestions = nextStationSuggestions(state.formalLevels).slice(0, 3);
+  $('welcomeGreeting').textContent = `你好，${state.employee?.display_name ?? ''}`;
+  $('welcomeStageLine').textContent =
+    `目前級別：${formal.stage}（正式積分 ${formal.totalPoints} 分，技能加給 ${money(formal.skillAllowance)}，公式月薪 ${money(formal.formulaSalary)}）`;
+  $('welcomeNext').textContent = suggestions.length
+    ? `${suggestions[0].stationName}：${levelName(suggestions[0].fromLevel)} → ${levelName(suggestions[0].toLevel)}，+${suggestions[0].pointsGain} 分，技能加給預估 +${money(suggestions[0].allowanceGain)}`
+    : '八站都已達 L2。';
   $('nextSuggestions').innerHTML = `
     <h3>下一步學什麼最划算（依正式等級）</h3>
     ${suggestions.length ? `<ol>${suggestions.map((item) => `
@@ -155,6 +183,7 @@ function renderBonus() {
     $('myShare').textContent = locked.my_share == null ? '—' : `${(locked.my_share * 100).toFixed(2)}%`;
     $('myBonus').textContent = locked.my_amount == null ? '—' : money(locked.my_amount);
     $('lockedBonusText').textContent = '這個月份已鎖定，以上是正式結算結果。';
+    $('welcomeBonus').textContent = `已鎖定結算：${$('myBonus').textContent}（占比 ${$('myShare').textContent}）`;
     return;
   }
 
@@ -173,6 +202,7 @@ function renderBonus() {
   $('myShare').textContent = state.employee?.pool_type === 'employee' ? `${(share * 100).toFixed(2)}%` : '管理池';
   $('myBonus').textContent = state.employee?.pool_type === 'employee' ? money(employeePool * share) : '依值班天數';
   $('lockedBonusText').textContent = `係數 ${(coefficient * 100).toFixed(0)}%；這是預估，月底鎖定後才是正式結算。`;
+  $('welcomeBonus').textContent = `預估 ${$('myBonus').textContent}（占比 ${$('myShare').textContent}，月底鎖定後才是正式結算）`;
 }
 
 function renderEmployeeOptions() {
@@ -246,6 +276,36 @@ async function renderTeamTable() {
     </table>`;
 }
 
+const SOP_LEVEL_REQUIREMENTS = [
+  { code: 'l0', name: 'L0 學習中', requirement: '跟做與熟悉流程' },
+  { code: 'l1', name: 'L1 獨立作業', requirement: '尖峰獨立完成並通過實作驗收' },
+  { code: 'l2', name: 'L2 備援教學', requirement: '能教新人並驗收' },
+];
+
+function renderSop() {
+  $('sopList').innerHTML = STATIONS.map((station) => {
+    const formalLevel = state.formalLevels[station.code] ?? 'not_exposed';
+    return `
+      <details class="sop-item">
+        <summary>
+          <span class="sop-title">
+            <span class="type">${station.type === 'critical' ? '關鍵站' : '一般站'}</span>
+            <strong>${escapeHtml(station.name)}</strong>
+          </span>
+          <span class="badge ${formalLevel === 'not_exposed' ? 'neutral' : ''}">正式：${escapeHtml(levelName(formalLevel))}</span>
+        </summary>
+        <ul class="sop-levels">
+          ${SOP_LEVEL_REQUIREMENTS.map((level) => `
+            <li class="${formalLevel === level.code ? 'current' : ''}">
+              <strong>${escapeHtml(level.name)}</strong>：${escapeHtml(level.requirement)}
+              ${formalLevel === level.code ? '<span class="sop-current-tag">你目前在這裡</span>' : ''}
+            </li>`).join('')}
+        </ul>
+        <p class="small">本站詳細 SOP 參數定版後在此公布。</p>
+      </details>`;
+  }).join('');
+}
+
 function renderAll() {
   if (!state.employee) return;
   $('employeeName').textContent = state.employee.display_name;
@@ -262,6 +322,8 @@ function renderAll() {
   $('memberFormWrap').classList.toggle('hidden', state.employee.role !== 'admin');
   $('settingsCard').classList.toggle('hidden', state.employee.role !== 'admin');
   $('adminCard').classList.toggle('hidden', state.employee.role !== 'admin');
+  $('adminTabButton').classList.toggle('hidden', !isSupervisor);
+  if (state.activeTab === 'admin' && !isSupervisor) state.activeTab = 'home';
   renderStations();
   renderSummary();
   renderBonus();
@@ -272,6 +334,8 @@ function renderAll() {
   renderClock();
   renderAttendanceAdmin();
   renderPayroll();
+  renderSop();
+  applyTab();
 }
 
 async function loadBonusContext() {
@@ -371,6 +435,7 @@ async function handleSession(session) {
   }
 
   state.employee = employee;
+  state.activeTab = 'home';
   showOnly('app');
   await loadAppData();
   setStatus('已登錄，正式積分與獎金占比已依目前資料更新。', 'success');
@@ -385,6 +450,7 @@ function initDemo() {
     rice: 'l1', noodles: 'l2', drinks: 'l2', cashier_pickup: 'l0', inventory: 'not_exposed',
   };
   state.formalLevels = { ...state.selfLevels };
+  state.activeTab = 'home';
   showOnly('app');
   loadBonusContext().then(renderAll);
   setStatus('目前是示範模式：介面與計算可操作，但尚未接上 Supabase／LINE，資料不會保存。');
@@ -697,6 +763,9 @@ function renderClock() {
     : '尚未打卡';
   $('clockInButton').disabled = Boolean(open);
   $('clockOutButton').disabled = !open;
+  $('welcomeClockStatus').textContent = open
+    ? `已上班打卡（${formatDateTime(open.clock_in_at)}），下班記得打卡。`
+    : '尚未打卡，上班時記得先打卡。';
   if (!attendance) {
     $('attendanceSummaryLine').textContent = state.demo
       ? '示範模式：打卡按鈕可操作介面，接上 Supabase 後才會記錄。'
@@ -976,6 +1045,14 @@ function bindExpansionEvents() {
 }
 
 function bindEvents() {
+  document.querySelectorAll('[data-tab]').forEach((button) => {
+    button.addEventListener('click', () => switchTab(button.dataset.tab));
+  });
+  document.querySelectorAll('[data-go-tab]').forEach((button) => {
+    button.addEventListener('click', () => switchTab(button.dataset.goTab));
+  });
+  $('goClockButton').addEventListener('click', () => switchTab('clock'));
+
   $('lineLoginButton').addEventListener('click', () => {
     startLineLogin().catch((error) => setStatus(`LINE 登錄失敗：${error.message}`, 'error'));
   });

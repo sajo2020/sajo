@@ -36,6 +36,16 @@
     </section>
 
     <div id="appView" class="hidden">
+      <nav class="tab-nav" aria-label="功能分頁">
+        <button type="button" class="tab-button" data-tab="home" aria-label="歡迎首頁">首頁</button>
+        <button type="button" class="tab-button" data-tab="clock" aria-label="上班打卡">打卡</button>
+        <button type="button" class="tab-button" data-tab="sop" aria-label="SOP">SOP</button>
+        <button type="button" class="tab-button" data-tab="assess" aria-label="職能自評">自評</button>
+        <button type="button" class="tab-button" data-tab="money" aria-label="獎金與薪資">獎金薪資</button>
+        <button type="button" class="tab-button hidden" id="adminTabButton" data-tab="admin" aria-label="管理">管理</button>
+      </nav>
+
+      <div class="tab-panel" data-tab-panel="home">
       <section class="card identity-card">
         <div>
           <p class="eyebrow">目前登錄</p>
@@ -43,6 +53,32 @@
           <p id="employeeMeta" class="muted">—</p>
         </div>
         <span id="roleBadge" class="badge">員工</span>
+      </section>
+
+      <section class="card welcome-card">
+        <p class="eyebrow">歡迎回來</p>
+        <h2 id="welcomeGreeting">你好</h2>
+        <p id="welcomeStageLine" class="welcome-stage">目前級別：—</p>
+        <div class="welcome-grid">
+          <div class="welcome-item">
+            <span>下一步學什麼最划算</span>
+            <p id="welcomeNext">—</p>
+          </div>
+          <div class="welcome-item">
+            <span>打卡狀態</span>
+            <p id="welcomeClockStatus">尚未打卡</p>
+            <button id="goClockButton" class="primary-button" type="button">前往打卡</button>
+          </div>
+          <div class="welcome-item">
+            <span>本月獎金預估</span>
+            <p id="welcomeBonus">—</p>
+            <button class="secondary-button" type="button" data-go-tab="money">看獎金與薪資</button>
+          </div>
+        </div>
+        <div class="button-row">
+          <button class="secondary-button" type="button" data-go-tab="sop">看各站 SOP</button>
+          <button class="secondary-button" type="button" data-go-tab="assess">做職能自評</button>
+        </div>
       </section>
 
       <section class="summary-grid" aria-label="個人摘要">
@@ -67,7 +103,43 @@
           <small id="teamCount">合格 0 人</small>
         </article>
       </section>
+      </div>
 
+      <div class="tab-panel" data-tab-panel="clock">
+      <section id="clockCard" class="card">
+        <div class="section-head">
+          <div>
+            <h2>上下班打卡</h2>
+            <p>需在店內範圍打卡；系統會用手機 GPS 驗證距離。</p>
+          </div>
+          <span id="clockStateBadge" class="badge neutral">尚未打卡</span>
+        </div>
+        <div class="button-row clock-buttons">
+          <button id="clockInButton" class="primary-button clock-button" type="button">上班打卡</button>
+          <button id="clockOutButton" class="secondary-button clock-button" type="button">下班打卡</button>
+        </div>
+        <p id="clockResult" class="small"></p>
+        <h3>本月出勤</h3>
+        <p id="attendanceSummaryLine" class="small"></p>
+        <div id="myAttendanceTable" class="table-wrap"></div>
+      </section>
+      </div>
+
+      <div class="tab-panel" data-tab-panel="sop">
+      <section id="sopCard" class="card">
+        <div class="section-head">
+          <div>
+            <h2>各站 SOP 與位階要求</h2>
+            <p>點開每一站，看 L0／L1／L2 分別要熟悉到什麼程度，以及你目前的正式等級。</p>
+          </div>
+          <span class="badge neutral">八個站位</span>
+        </div>
+        <p class="small sop-note">各站詳細 SOP 參數定版後在此公布；正式等級以主管尖峰實作評鑑為準，自評不代表正式評分。</p>
+        <div id="sopList" class="sop-list"></div>
+      </section>
+      </div>
+
+      <div class="tab-panel" data-tab-panel="assess">
       <section class="card">
         <div class="section-head">
           <div>
@@ -87,7 +159,9 @@
         </div>
         <div id="nextSuggestions" class="suggestions"></div>
       </section>
+      </div>
 
+      <div class="tab-panel" data-tab-panel="money">
       <section class="card">
         <div class="section-head">
           <div>
@@ -123,25 +197,6 @@
         <p id="lockedBonusText" class="small"></p>
       </section>
 
-
-      <section id="clockCard" class="card">
-        <div class="section-head">
-          <div>
-            <h2>上下班打卡</h2>
-            <p>需在店內範圍打卡；系統會用手機 GPS 驗證距離。</p>
-          </div>
-          <span id="clockStateBadge" class="badge neutral">尚未打卡</span>
-        </div>
-        <div class="button-row clock-buttons">
-          <button id="clockInButton" class="primary-button clock-button" type="button">上班打卡</button>
-          <button id="clockOutButton" class="secondary-button clock-button" type="button">下班打卡</button>
-        </div>
-        <p id="clockResult" class="small"></p>
-        <h3>本月出勤</h3>
-        <p id="attendanceSummaryLine" class="small"></p>
-        <div id="myAttendanceTable" class="table-wrap"></div>
-      </section>
-
       <section id="myPayrollCard" class="card">
         <div class="section-head">
           <div>
@@ -153,7 +208,9 @@
         <label class="field"><span>月份</span><input id="payrollMonth" type="month"></label>
         <div id="myPayrollDetail" class="table-wrap"></div>
       </section>
+      </div>
 
+      <div class="tab-panel" data-tab-panel="admin">
       <section id="supervisorCard" class="card hidden">
         <div class="section-head">
           <div>
@@ -196,7 +253,6 @@
         </div>
         <button id="bindButton" class="primary-button" type="button">完成綁定</button>
       </section>
-
 
       <section id="memberCard" class="card hidden">
         <div class="section-head">
@@ -327,6 +383,7 @@
         </div>
         <div id="bonusPreview" class="table-wrap"></div>
       </section>
+      </div>
     </div>
 
     <footer>
