@@ -1582,7 +1582,7 @@ function bindExpansionEvents() {
       });
       if (error) throw error;
       await loadAppData();
-      setStatus('薪資草稿已依打卡、技能加給、年資與獎金更新；請核對後調整勞健保再鎖定。', 'success');
+      setStatus('薪資草稿已依打卡、技能加給、年資與獎金更新；請核對調整後再鎖定。', 'success');
     } catch (error) { setStatus(error.message, 'error'); }
   });
   $('lockPayrollButton').addEventListener('click', async () => {
