@@ -7,6 +7,7 @@ import {
   nextStationSuggestions,
   summarizeLevels,
 } from './calculations.js';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -344,7 +345,7 @@ async function handleSession(session) {
   if (!employee) {
     state.employee = null;
     showOnly('pending');
-    const displayName = state.user.user_metadata?.name || state.user.user_metadata?.full_name || 'LINE 使用者';
+    const displayName = state.user.user_metadata?.display_name || state.user.user_metadata?.name || state.user.user_metadata?.full_name || 'LINE 使用者';
     $('pendingText').textContent = `${displayName} 已登錄成功，但尚未綁定員工資料。請通知管理員在系統中完成綁定，然後重新整理。`;
     setStatus('LINE 登錄成功，等待管理員綁定。');
     return;
@@ -472,17 +473,88 @@ async function previewOrLockBonus(lock) {
   }
 }
 
-function bindEvents() {
-  $('lineLoginButton').addEventListener('click', async () => {
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: config.lineProvider || 'custom:line',
-        options: { redirectTo: window.location.href.split('#')[0] },
-      });
-      if (error) throw error;
-    } catch (error) {
-      setStatus(`LINE 登錄失敗：${error.message}`, 'error');
+const LINE_AUTH_STORAGE_KEY = 'sajo-line-auth';
+
+function lineRedirectUri() {
+  return config.lineRedirectUri || `${window.location.origin}${window.location.pathname}`;
+}
+
+async function startLineLogin() {
+  if (!config.lineChannelId) throw new Error('尚未設定 LINE Channel ID。');
+  const codeVerifier = randomToken(64);
+  const pending = {
+    state: randomToken(43),
+    nonce: randomToken(43),
+    codeVerifier,
+    redirectUri: lineRedirectUri(),
+  };
+  sessionStorage.setItem(LINE_AUTH_STORAGE_KEY, JSON.stringify(pending));
+  window.location.assign(buildLineAuthorizeUrl({
+    channelId: config.lineChannelId,
+    redirectUri: pending.redirectUri,
+    state: pending.state,
+    nonce: pending.nonce,
+    codeChallenge: await pkceChallenge(codeVerifier),
+  }));
+}
+
+// LINE 授權後回到本頁（?code=...&state=...）：驗證 state，把 code 交給
+// Edge Function 換 token 並建立 Supabase session。失敗時顯示明確錯誤。
+async function handleLineCallback() {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  const returnedState = params.get('state');
+  const lineError = params.get('error');
+  if (!code && !lineError) return false;
+
+  try {
+    if (lineError) {
+      throw new Error(params.get('error_description') || lineError);
     }
+    const pending = JSON.parse(sessionStorage.getItem(LINE_AUTH_STORAGE_KEY) || 'null');
+    if (!pending || pending.state !== returnedState) {
+      throw new Error('登錄驗證已失效（state 不符），請重新按「使用 LINE 登錄」。');
+    }
+
+    setStatus('LINE 授權完成，正在建立登錄…');
+    const functionName = config.lineAuthFunction || 'line-auth';
+    const response = await fetch(`${config.supabaseUrl}/functions/v1/${functionName}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: config.supabaseAnonKey,
+        Authorization: `Bearer ${config.supabaseAnonKey}`,
+      },
+      body: JSON.stringify({
+        code,
+        code_verifier: pending.codeVerifier,
+        nonce: pending.nonce,
+        redirect_uri: pending.redirectUri,
+      }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.token_hash) {
+      throw new Error(`登錄服務回應異常（${result.error || response.status}），請通知管理員。`);
+    }
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: result.token_hash,
+      type: result.type || 'magiclink',
+    });
+    if (error) throw error;
+    return 'ok';
+  } catch (error) {
+    showOnly('login');
+    setStatus(`LINE 登錄失敗：${error.message}`, 'error');
+    return 'failed';
+  } finally {
+    sessionStorage.removeItem(LINE_AUTH_STORAGE_KEY);
+    window.history.replaceState({}, '', window.location.pathname);
+  }
+}
+
+function bindEvents() {
+  $('lineLoginButton').addEventListener('click', () => {
+    startLineLogin().catch((error) => setStatus(`LINE 登錄失敗：${error.message}`, 'error'));
   });
 
   $('logoutButton').addEventListener('click', async () => {
@@ -568,9 +640,12 @@ async function init() {
   }
 
   try {
+    const callbackResult = await handleLineCallback();
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
-    await handleSession(data.session);
+    if (data.session || callbackResult !== 'failed') {
+      await handleSession(data.session);
+    }
     supabase.auth.onAuthStateChange((_event, session) => {
       handleSession(session).catch((authError) => setStatus(authError.message, 'error'));
     });
