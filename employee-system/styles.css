@@ -273,3 +273,61 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
 /* 今日工作小提示（登入提醒） */
 .tip-card { border-top: 4px solid var(--gold); background: linear-gradient(180deg, #fffaf1, var(--surface)); }
 .tip-main { margin: 12px 0 8px; font-size: 18px; font-weight: 900; line-height: 1.7; color: var(--brand); }
+
+/* 公休日與每月休假月曆（migration 009） */
+.calendar-toolbar {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 10px;
+  align-items: center; margin-top: 16px;
+}
+.calendar-toolbar strong { text-align: center; font-size: 20px; color: var(--brand); }
+.calendar-toolbar .secondary-button { min-height: 44px; padding: 9px 14px; }
+.closure-calendar-weekdays, .closure-calendar-grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px;
+}
+.closure-calendar-weekdays { margin-top: 12px; }
+.closure-calendar-weekdays span {
+  text-align: center; color: var(--muted); font-size: 13px; font-weight: 900;
+  padding: 4px 0;
+}
+.closure-calendar-grid { margin-top: 4px; }
+.closure-day {
+  min-height: 76px; border: 1px solid var(--line); border-radius: 12px;
+  background: white; color: var(--ink); padding: 8px 5px;
+  display: grid; align-content: start; justify-items: center; gap: 3px;
+  overflow: hidden;
+}
+.closure-day strong { font-size: 17px; line-height: 1.2; }
+.closure-day small {
+  display: block; max-width: 100%; font-size: 11px; line-height: 1.35;
+  font-weight: 800; overflow-wrap: anywhere;
+}
+.closure-day.blank { border: 0; background: transparent; }
+.closure-day.fixed-closure { background: var(--surface-2); color: var(--muted); }
+.closure-day.extra-closure {
+  background: #fff1f0; border-color: #e8a49e; color: var(--brand-dark);
+}
+.closure-day.fixed-closure.extra-closure {
+  background: linear-gradient(180deg, #fff1f0, var(--surface-2));
+}
+.closure-day.today { outline: 3px solid var(--gold); outline-offset: -3px; }
+.closure-day:not(.blank):hover, .closure-day:not(.blank):focus-visible {
+  border-color: var(--brand); box-shadow: 0 4px 14px rgba(84, 48, 20, .12);
+}
+.closure-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; }
+.closure-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-swatch {
+  width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line);
+  display: inline-block;
+}
+.legend-swatch.fixed { background: var(--surface-2); }
+.legend-swatch.extra { background: #fff1f0; border-color: #e8a49e; }
+.legend-swatch.today { background: white; outline: 2px solid var(--gold); outline-offset: -2px; }
+@media (max-width: 760px) {
+  .calendar-toolbar { grid-template-columns: auto 1fr auto; gap: 6px; }
+  .calendar-toolbar strong { font-size: 17px; }
+  .calendar-toolbar .secondary-button { padding: 8px 10px; font-size: 13px; }
+  .closure-calendar-weekdays, .closure-calendar-grid { gap: 4px; }
+  .closure-day { min-height: 64px; border-radius: 10px; padding: 6px 2px; }
+  .closure-day strong { font-size: 15px; }
+  .closure-day small { font-size: 10px; }
+}

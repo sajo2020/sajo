@@ -144,7 +144,7 @@
         <div class="section-head">
           <div>
             <h2>上下班打卡</h2>
-            <p>需在店內範圍打卡；系統會用手機 GPS 驗證距離。</p>
+            <p>需在店內範圍打卡；系統會用手機 GPS 驗證距離。每天只記一筆：上班以最早、下班以最晚為準，重複按不重複記錄。</p>
           </div>
           <span id="clockStateBadge" class="badge neutral">尚未打卡</span>
         </div>
@@ -156,6 +156,55 @@
         <h3>本月出勤</h3>
         <p id="attendanceSummaryLine" class="small"></p>
         <div id="myAttendanceTable" class="table-wrap"></div>
+      </section>
+      <section id="closureCalendarCard" class="card">
+        <div class="section-head">
+          <div>
+            <h2>本月休假月曆</h2>
+            <p>固定公休與額外公休公告都在這裡；點非公休日可直接帶入下方請假申請。</p>
+          </div>
+          <span id="closureCalendarBadge" class="badge neutral">公休公告</span>
+        </div>
+        <div class="calendar-toolbar">
+          <button id="closurePrevMonthButton" class="secondary-button" type="button">上個月</button>
+          <strong id="closureCalendarTitle">—</strong>
+          <button id="closureNextMonthButton" class="secondary-button" type="button">下個月</button>
+        </div>
+        <p id="closureCalendarSummary" class="small"></p>
+        <div class="closure-calendar-weekdays" aria-hidden="true">
+          <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+        </div>
+        <div id="closureCalendarGrid" class="closure-calendar-grid" aria-label="每月休假月曆"></div>
+        <div class="closure-legend small">
+          <span><i class="legend-swatch fixed"></i>固定公休</span>
+          <span><i class="legend-swatch extra"></i>額外公休公告</span>
+          <span><i class="legend-swatch today"></i>今天</span>
+        </div>
+        <p id="closureCalendarMessage" class="small" role="status"></p>
+      </section>
+      <section id="leaveCard" class="card">
+        <div class="section-head">
+          <div>
+            <h2>請假申請</h2>
+            <p>遲到與請假列入考績評鑑，作為獎金品質係數與晉升參考；不自動扣薪，扣薪規則待定版後公布。</p>
+          </div>
+          <span class="badge neutral">考績評鑑</span>
+        </div>
+        <p id="myLeaveSummaryLine" class="small"></p>
+        <div class="form-grid">
+          <label class="field"><span>請假日期</span><input id="leaveDate" type="date"></label>
+          <label class="field"><span>假別</span><select id="leaveType">
+            <option value="personal">事假</option>
+            <option value="sick">病假</option>
+            <option value="annual">特休</option>
+            <option value="other">其他</option>
+          </select></label>
+          <label class="field"><span>事由</span><input id="leaveReason" type="text" placeholder="例如：家中有事／身體不適"></label>
+        </div>
+        <button id="submitLeaveButton" class="primary-button" type="button">送出請假申請</button>
+        <p id="leaveResult" class="small"></p>
+        <h3>我的申請</h3>
+        <div id="myLeaveTable" class="table-wrap"></div>
       </section>
       </div>
 
@@ -452,6 +501,43 @@
         </div>
       </section>
 
+      <section id="closureSettingsCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>公休日設定</h2>
+            <p>尚未開啟輪休排班前，以固定公休日加額外公休公告為準；員工會在打卡分頁看到每月休假月曆。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <p id="closureSettingsStatus" class="small"></p>
+        <div class="form-grid">
+          <label class="field"><span>固定公休日（管理員可改）</span>
+            <select id="fixedClosureWeekday">
+              <option value="0">每週日</option>
+              <option value="1">每週一</option>
+              <option value="2">每週二</option>
+              <option value="3">每週三</option>
+              <option value="4">每週四</option>
+              <option value="5">每週五</option>
+              <option value="6">每週六</option>
+            </select>
+          </label>
+        </div>
+        <div class="button-row">
+          <button id="saveFixedClosureButton" class="primary-button" type="button">儲存固定公休日</button>
+        </div>
+        <h3>新增額外公休日公告</h3>
+        <div class="form-grid">
+          <label class="field"><span>公休日期</span><input id="extraClosureDate" type="date"></label>
+          <label class="field"><span>公告文字</span><input id="extraClosureTitle" type="text" placeholder="例如：元旦後店休／設備保養店休"></label>
+        </div>
+        <div class="button-row">
+          <button id="addStoreClosureButton" class="primary-button" type="button">新增公休公告</button>
+        </div>
+        <h3>已設定額外公休</h3>
+        <div id="storeClosureTable" class="table-wrap"></div>
+      </section>
+
       <section id="attendanceAdminCard" class="card hidden">
         <div class="section-head">
           <div>
@@ -471,6 +557,23 @@
           <label class="field"><span>修正原因（必填）</span><input id="adjustReason" type="text" placeholder="例如：忘記打卡，依排班補登"></label>
         </div>
         <button id="adjustAttendanceButton" class="primary-button" type="button">儲存修正</button>
+      </section>
+
+      <section id="appraisalCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>主管：考績評鑑</h2>
+            <p>遲到與請假列入考績評鑑，作為獎金品質係數與晉升參考；不自動扣薪，扣薪規則待定版。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <h3>待審請假</h3>
+        <label class="field"><span>審核備註（選填，核准／駁回共用）</span><input id="leaveReviewNote" type="text" placeholder="例如：已確認排班可支援"></label>
+        <div id="pendingLeaveTable" class="table-wrap"></div>
+        <h3>每月考績彙總</h3>
+        <label class="field"><span>月份</span><input id="appraisalMonth" type="month"></label>
+        <div id="appraisalTable" class="table-wrap"></div>
+        <p class="small">「無紀錄」為截至今日的應出勤日估算，已排除固定公休與額外公休日，且無出勤、無核准請假才計入；輪休排班開啟後再改以個人排班計算。</p>
       </section>
 
       <section id="payrollAdminCard" class="card hidden">

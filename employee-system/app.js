@@ -52,6 +52,12 @@ const state = {
   checklistKind: 'opening',
   dailyReports: null,
   loginActivity: null,
+  myLeave: null,
+  leaveRequests: null,
+  appraisal: null,
+  closureCalendar: null,
+  closureMonth: null,
+  storeClosures: null,
 };
 
 const demoEmployees = [
@@ -105,6 +111,63 @@ function currentMonthValue(offset = 0) {
 
 function monthDate(value) {
   return `${value || currentMonthValue()}-01`;
+}
+
+function taipeiTodayValue() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
+}
+
+function taipeiMonthValue(offset = 0) {
+  const [year, month] = taipeiTodayValue().split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + offset, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function shiftMonthValue(value, offset) {
+  const [year, month] = (value || taipeiMonthValue()).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + offset, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+const weekdayLabel = (weekday) => (
+  ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][Number(weekday)] ?? '週日'
+);
+
+// 示範模式月曆：固定週日公休，另放一筆示範額外公休公告。
+function buildDemoClosureCalendar(monthValue = taipeiMonthValue()) {
+  const [year, month] = monthValue.split('-').map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const today = taipeiTodayValue();
+  const extraDate = `${monthValue}-${String(Math.min(15, daysInMonth)).padStart(2, '0')}`;
+  const days = Array.from({ length: daysInMonth }, (_, index) => {
+    const day = index + 1;
+    const date = `${monthValue}-${String(day).padStart(2, '0')}`;
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    const isFixed = weekday === 0;
+    const isExtra = date === extraDate && !isFixed;
+    return {
+      date,
+      weekday,
+      is_fixed_closure: isFixed,
+      is_extra_closure: isExtra,
+      is_closure: isFixed || isExtra,
+      closure_id: isExtra ? 'demo-closure' : null,
+      closure_title: isExtra ? '示範：設備保養店休' : null,
+      is_today: date === today,
+    };
+  });
+  return {
+    month: `${monthValue}-01`,
+    today,
+    fixed_closure_weekday: 0,
+    days,
+    extra_closures: days.filter((day) => day.is_extra_closure).map((day) => ({
+      id: day.closure_id,
+      closure_date: day.date,
+      title: day.closure_title,
+      created_by_name: '吳耿誌（示範）',
+    })),
+  };
 }
 
 function roleLabel(role) {
@@ -373,6 +436,8 @@ function renderAll() {
   $('todayOverviewCard').classList.toggle('hidden', !isSupervisor);
   $('chickenCountCard').classList.toggle('hidden', !isSupervisor);
   $('dailyReportCard').classList.toggle('hidden', !isSupervisor);
+  $('appraisalCard').classList.toggle('hidden', !isSupervisor);
+  $('closureSettingsCard').classList.toggle('hidden', !isSupervisor);
   $('loginActivityCard').classList.toggle('hidden', !isSupervisor);
   $('saveChickenTargetButton').classList.toggle('hidden', state.employee.role !== 'admin');
   $('checklistResetButton').classList.toggle('hidden', !isSupervisor);
@@ -392,6 +457,10 @@ function renderAll() {
   renderMonthlyGoal();
   renderDailyReports();
   renderLoginActivity();
+  renderClosureCalendar();
+  renderClosureSettings();
+  renderLeave();
+  renderAppraisal();
   renderChecklist();
   renderTodayOverview();
   applyTab();
@@ -576,6 +645,12 @@ function initDemo() {
       total_count: index === 0 ? 18 : 0,
     })),
     recent_events: [{ display_name: '吳耿誌（示範）', logged_in_at: new Date().toISOString() }],
+  };
+  state.closureMonth = taipeiMonthValue();
+  state.closureCalendar = buildDemoClosureCalendar(state.closureMonth);
+  state.storeClosures = {
+    fixed_closure_weekday: 0,
+    closures: state.closureCalendar.extra_closures,
   };
   state.activeTab = 'home';
   showOnly('app');
@@ -774,6 +849,15 @@ const employmentLabel = (type) => (type === 'part_time' ? '兼職' : '正職');
 const formatDateTime = (value) => (value
   ? new Date(value).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
   : '—');
+const formatTime = (value) => (value
+  ? new Date(value).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
+  : '—');
+const leaveTypeLabel = (type) => ({
+  personal: '事假', sick: '病假', annual: '特休', other: '其他',
+}[type] ?? type);
+const leaveStatusLabel = (status) => ({
+  pending: '待審核', approved: '已核准', rejected: '已駁回', cancelled: '已取消',
+}[status] ?? status);
 
 async function loadExpansionData() {
   const month = monthDate($('payrollMonth').value || $('bonusMonth').value);
@@ -782,6 +866,16 @@ async function loadExpansionData() {
 
   const { data: attendance, error: attendanceError } = await supabase.rpc('get_my_attendance', { p_month: month });
   if (!attendanceError) state.myAttendance = attendance;
+
+  // 請假（migration 008）：未執行時失敗吞掉，不影響打卡等既有功能。
+  const { data: myLeave, error: myLeaveError } = await supabase.rpc('list_my_leave_requests');
+  if (!myLeaveError) state.myLeave = myLeave;
+
+  // 公休月曆（migration 009）：未執行時失敗吞掉，月曆顯示尚未啟用。
+  if (!state.closureMonth) state.closureMonth = taipeiMonthValue();
+  const { data: closureCalendar, error: closureError } = await supabase.rpc(
+    'get_closure_calendar', { p_month: monthDate(state.closureMonth) });
+  if (!closureError) state.closureCalendar = closureCalendar;
 
   const { data: myPayroll, error: payrollError } = await supabase.rpc('get_my_payroll', { p_month: month });
   if (!payrollError) state.myPayroll = myPayroll;
@@ -804,6 +898,13 @@ async function loadExpansionData() {
     if (!reportError) state.dailyReports = reports;
     const { data: loginActivity, error: loginError } = await supabase.rpc('list_login_activity');
     if (!loginError) state.loginActivity = loginActivity;
+    const { data: leaveRequests, error: leaveError } = await supabase.rpc('list_leave_requests');
+    if (!leaveError) state.leaveRequests = leaveRequests;
+    const appraisalMonth = monthDate($('appraisalMonth').value || $('payrollMonth').value);
+    const { data: appraisal, error: appraisalError } = await supabase.rpc('appraisal_summary', { p_month: appraisalMonth });
+    if (!appraisalError) state.appraisal = appraisal;
+    const { data: storeClosures, error: storeClosuresError } = await supabase.rpc('list_store_closures');
+    if (!storeClosuresError) state.storeClosures = storeClosures;
   }
 }
 
@@ -895,15 +996,24 @@ function renderSettings() {
 
 function renderClock() {
   const attendance = state.myAttendance;
-  const open = attendance?.open_record;
-  $('clockStateBadge').textContent = open
-    ? `已上班打卡 ${formatDateTime(open.clock_in_at)}`
-    : '尚未打卡';
-  $('clockInButton').disabled = Boolean(open);
-  $('clockOutButton').disabled = !open;
-  $('welcomeClockStatus').textContent = open
-    ? `已上班打卡（${formatDateTime(open.clock_in_at)}），下班記得打卡。`
-    : '尚未打卡，上班時記得先打卡。';
+  // 每日一筆：上班最早、下班最晚。today_record 為 migration 007 後欄位，
+  // 未部署時退回 open_record（舊版僅未下班時有值）。
+  const today = attendance?.today_record ?? attendance?.open_record;
+  const clockedIn = Boolean(today?.clock_in_at);
+  const clockedOut = Boolean(today?.clock_out_at);
+  $('clockStateBadge').textContent = clockedOut
+    ? `已下班打卡（最晚 ${formatTime(today.clock_out_at)}）`
+    : clockedIn
+      ? `已上班打卡（最早 ${formatTime(today.clock_in_at)}）`
+      : '尚未打卡';
+  $('clockInButton').disabled = clockedIn;
+  // 下班打卡在已下班後仍可按，更新為更晚時間。
+  $('clockOutButton').disabled = !clockedIn;
+  $('welcomeClockStatus').textContent = clockedOut
+    ? `今日已下班打卡（上班最早 ${formatTime(today.clock_in_at)}、下班最晚 ${formatTime(today.clock_out_at)}）。`
+    : clockedIn
+      ? `已上班打卡（最早 ${formatTime(today.clock_in_at)}），下班記得打卡。`
+      : '尚未打卡，上班時記得先打卡。';
   if (!attendance) {
     $('attendanceSummaryLine').textContent = state.demo
       ? '示範模式：打卡按鈕可操作介面，接上 Supabase 後才會記錄。'
@@ -913,7 +1023,24 @@ function renderClock() {
   }
   $('attendanceSummaryLine').textContent =
     `本月總工時 ${attendance.total_hours ?? 0} 小時；遲到 ${attendance.late_count ?? 0} 次。`;
-  const records = attendance.records ?? [];
+  // 一天一列：migration 007 前若同日有多筆，顯示時合併為最早上班／最晚下班。
+  const byDate = new Map();
+  for (const record of attendance.records ?? []) {
+    const existing = byDate.get(record.work_date);
+    if (!existing) { byDate.set(record.work_date, { ...record }); continue; }
+    if (record.clock_in_at && (!existing.clock_in_at || record.clock_in_at < existing.clock_in_at)) {
+      existing.clock_in_at = record.clock_in_at;
+      existing.distance_meters = record.distance_meters;
+      existing.status = record.status;
+    }
+    if (record.clock_out_at && (!existing.clock_out_at || record.clock_out_at > existing.clock_out_at)) {
+      existing.clock_out_at = record.clock_out_at;
+    }
+    existing.hours = existing.clock_in_at && existing.clock_out_at
+      ? Math.round((new Date(existing.clock_out_at) - new Date(existing.clock_in_at)) / 36000) / 100
+      : null;
+  }
+  const records = [...byDate.values()].sort((a, b) => b.work_date.localeCompare(a.work_date));
   $('myAttendanceTable').innerHTML = records.length ? `
     <table>
       <thead><tr><th>日期</th><th>上班</th><th>下班</th><th>工時</th><th>狀態</th><th>距離</th></tr></thead>
@@ -942,9 +1069,282 @@ function renderAttendanceAdmin() {
           <td>${row.late_count}</td>
           <td>${row.early_leave_count}</td>
           <td>${row.missing_out_count}</td>
-          <td>${row.open_today ? '已上班未下班' : '—'}</td>
+          <td>${row.today_clock_out_at
+            ? `已下班（最晚 ${formatTime(row.today_clock_out_at)}）`
+            : row.open_today
+              ? `已上班未下班（最早 ${formatTime(row.today_clock_in_at)}）`
+              : row.clocked_in_today ? '已上班打卡' : '—'}</td>
         </tr>`).join('')}</tbody>
     </table>` : '<p class="small">尚無出勤彙總（執行 migration 003 後顯示）。</p>';
+}
+
+// ---------- 公休日與每月休假月曆（migration 009） ----------
+async function refreshClosureData({ throwOnError = false } = {}) {
+  if (!state.closureMonth) state.closureMonth = taipeiMonthValue();
+  if (state.demo) {
+    state.closureCalendar = buildDemoClosureCalendar(state.closureMonth);
+    state.storeClosures = {
+      fixed_closure_weekday: state.closureCalendar.fixed_closure_weekday,
+      closures: state.closureCalendar.extra_closures,
+    };
+    return;
+  }
+  const { data: calendar, error: calendarError } = await supabase.rpc(
+    'get_closure_calendar', { p_month: monthDate(state.closureMonth) });
+  if (calendarError) {
+    if (throwOnError) throw calendarError;
+    state.closureCalendar = null;
+  } else {
+    state.closureCalendar = calendar;
+  }
+  if (['supervisor', 'admin'].includes(state.employee?.role)) {
+    const { data: closures, error: closuresError } = await supabase.rpc('list_store_closures');
+    if (closuresError) {
+      if (throwOnError) throw closuresError;
+      state.storeClosures = null;
+    } else {
+      state.storeClosures = closures;
+    }
+  }
+}
+
+function renderClosureCalendar() {
+  if (!state.closureMonth) state.closureMonth = taipeiMonthValue();
+  const [year, month] = state.closureMonth.split('-').map(Number);
+  $('closureCalendarTitle').textContent = `${year} 年 ${month} 月`;
+  const calendar = state.closureCalendar;
+  if (!calendar) {
+    $('closureCalendarBadge').textContent = '尚未啟用';
+    $('closureCalendarSummary').textContent = state.demo
+      ? '示範模式月曆載入中。'
+      : '休假月曆尚未啟用（執行 migration 009 後顯示固定公休與額外公休公告）。';
+    $('closureCalendarGrid').innerHTML = '';
+    return;
+  }
+
+  const days = calendar.days ?? [];
+  const fixedWeekday = calendar.fixed_closure_weekday ?? 0;
+  const fixedCount = days.filter((day) => day.is_fixed_closure).length;
+  const extraDays = days.filter((day) => day.is_extra_closure);
+  $('closureCalendarBadge').textContent = `固定${weekdayLabel(fixedWeekday)}公休`;
+  $('closureCalendarSummary').textContent =
+    `本月固定公休 ${fixedCount} 天（每${weekdayLabel(fixedWeekday)}）`
+    + (extraDays.length
+      ? `；額外公休 ${extraDays.length} 天：${extraDays.map((day) => `${day.date.slice(5)} ${day.closure_title || '店休'}`).join('、')}。`
+      : '；本月尚無額外公休公告。')
+    + '點非公休日可申請請假。';
+
+  const firstWeekday = days[0]?.weekday ?? new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const blanks = Array.from({ length: firstWeekday }, () =>
+    '<span class="closure-day blank" aria-hidden="true"></span>').join('');
+  $('closureCalendarGrid').innerHTML = blanks + days.map((day) => {
+    const labels = [];
+    if (day.is_extra_closure) labels.push(day.closure_title || '額外公休');
+    if (day.is_fixed_closure) labels.push('固定公休');
+    if (day.is_today) labels.push('今天');
+    const classes = [
+      'closure-day',
+      day.is_fixed_closure ? 'fixed-closure' : '',
+      day.is_extra_closure ? 'extra-closure' : '',
+      day.is_today ? 'today' : '',
+    ].filter(Boolean).join(' ');
+    const aria = `${day.date} ${weekdayLabel(day.weekday)}`
+      + (day.is_closure ? `，公休${day.closure_title ? `：${day.closure_title}` : ''}` : '，點選申請請假');
+    return `
+      <button type="button" class="${classes}" data-closure-date="${escapeHtml(day.date)}"
+        data-is-closure="${day.is_closure ? 'true' : 'false'}"
+        data-closure-title="${escapeHtml(day.closure_title || (day.is_fixed_closure ? '固定公休' : ''))}"
+        aria-label="${escapeHtml(aria)}">
+        <strong>${Number(day.date.slice(8, 10))}</strong>
+        ${labels.map((label) => `<small>${escapeHtml(label)}</small>`).join('')}
+      </button>`;
+  }).join('');
+
+  document.querySelectorAll('[data-closure-date]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const date = button.dataset.closureDate;
+      if (button.dataset.isClosure === 'true') {
+        const title = button.dataset.closureTitle || '公休';
+        $('closureCalendarMessage').textContent =
+          `${date} 為公休日（${title}），不需申請請假。`;
+        setStatus(`${date} 為公休日：${title}。`);
+        return;
+      }
+      $('leaveDate').value = date;
+      $('closureCalendarMessage').textContent =
+        `已選擇 ${date}，請在下方確認假別與事由後送出請假申請。`;
+      $('leaveResult').textContent = `已由休假月曆帶入請假日期：${date}。`;
+      $('leaveCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.setTimeout(() => $('leaveType').focus(), 350);
+    });
+  });
+}
+
+function renderClosureSettings() {
+  if (!['supervisor', 'admin'].includes(state.employee?.role)) return;
+  const isAdmin = state.employee.role === 'admin';
+  const data = state.storeClosures;
+  const fixedWeekday = data?.fixed_closure_weekday
+    ?? state.closureCalendar?.fixed_closure_weekday
+    ?? state.settings?.fixed_closure_weekday
+    ?? 0;
+  if (document.activeElement?.id !== 'fixedClosureWeekday') {
+    $('fixedClosureWeekday').value = String(fixedWeekday);
+  }
+  $('fixedClosureWeekday').disabled = !isAdmin || (!data && !state.demo);
+  $('saveFixedClosureButton').disabled = !isAdmin || (!data && !state.demo);
+  $('addStoreClosureButton').disabled = !data && !state.demo;
+  if (!$('extraClosureDate').value) $('extraClosureDate').value = taipeiTodayValue();
+
+  if (!data) {
+    $('closureSettingsStatus').textContent = state.demo
+      ? '示範模式：公休設定可看介面，接上 Supabase 後才會保存。'
+      : '公休日設定尚未啟用（執行 migration 009 後顯示）。';
+    $('storeClosureTable').innerHTML = '';
+    return;
+  }
+  $('closureSettingsStatus').textContent = isAdmin
+    ? `目前固定公休：每${weekdayLabel(fixedWeekday)}。額外公休公告會即時出現在員工休假月曆。`
+    : `目前固定公休：每${weekdayLabel(fixedWeekday)}（只有管理員可改）；主管可新增或刪除額外公休公告。`;
+
+  const closures = data.closures ?? [];
+  $('storeClosureTable').innerHTML = closures.length ? `
+    <table>
+      <thead><tr><th>日期</th><th>公告</th><th>設定者</th><th></th></tr></thead>
+      <tbody>${closures.map((closure) => `
+        <tr>
+          <td>${escapeHtml(closure.closure_date)}</td>
+          <td>${escapeHtml(closure.title)}</td>
+          <td>${escapeHtml(closure.created_by_name ?? '—')}</td>
+          <td><button class="secondary-button" type="button" data-remove-closure="${closure.id}">刪除</button></td>
+        </tr>`).join('')}</tbody>
+    </table>` : '<p class="small">近期與未來尚無額外公休公告。</p>';
+
+  document.querySelectorAll('[data-remove-closure]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        if (state.demo) throw new Error('示範模式：接上 Supabase 後才能刪除公休公告。');
+        if (!window.confirm('確定刪除這筆額外公休公告？員工月曆會同步移除。')) return;
+        const { data: updated, error } = await supabase.rpc('remove_store_closure', {
+          p_id: button.dataset.removeClosure,
+        });
+        if (error) throw error;
+        state.storeClosures = updated;
+        await refreshClosureData();
+        if (!state.demo) await loadAppData();
+        renderAll();
+        setStatus('額外公休公告已刪除，員工月曆已同步。', 'success');
+      } catch (error) { setStatus(error.message, 'error'); }
+    });
+  });
+}
+
+// ---------- 請假與考績評鑑（migration 008） ----------
+function renderLeave() {
+  if (!$('leaveDate').value) {
+    $('leaveDate').value = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
+  }
+  const leave = state.myLeave;
+  const lateCount = state.myAttendance?.late_count ?? 0;
+  if (!leave) {
+    $('myLeaveSummaryLine').textContent = state.demo
+      ? '示範模式：接上 Supabase 後可送出請假申請。'
+      : '請假功能尚未啟用（執行 migration 008 後顯示）。';
+    $('myLeaveTable').innerHTML = '';
+    return;
+  }
+  $('myLeaveSummaryLine').textContent =
+    `本月遲到 ${lateCount} 次；請假已核准 ${leave.month_approved_days ?? 0} 天`
+    + `（事假 ${leave.month_personal_days ?? 0}、病假 ${leave.month_sick_days ?? 0}、`
+    + `特休 ${leave.month_annual_days ?? 0}、其他 ${leave.month_other_days ?? 0}）；`
+    + `待審核 ${leave.pending_count ?? 0} 筆。遲到與請假列入考績評鑑。`;
+  const requests = leave.requests ?? [];
+  $('myLeaveTable').innerHTML = requests.length ? `
+    <table>
+      <thead><tr><th>日期</th><th>假別</th><th>事由</th><th>狀態</th><th>審核備註</th><th></th></tr></thead>
+      <tbody>${requests.map((request) => `
+        <tr>
+          <td>${escapeHtml(request.leave_date)}</td>
+          <td>${leaveTypeLabel(request.leave_type)}</td>
+          <td>${escapeHtml(request.reason ?? '—')}</td>
+          <td>${leaveStatusLabel(request.status)}</td>
+          <td>${escapeHtml(request.review_note ?? '—')}</td>
+          <td>${request.status === 'pending'
+            ? `<button class="secondary-button" type="button" data-cancel-leave="${request.id}">取消申請</button>`
+            : ''}</td>
+        </tr>`).join('')}</tbody>
+    </table>` : '<p class="small">尚無請假申請。</p>';
+  document.querySelectorAll('[data-cancel-leave]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        if (state.demo) throw new Error('示範模式：接上 Supabase 後才能取消申請。');
+        const { error } = await supabase.rpc('cancel_leave_request', { p_id: button.dataset.cancelLeave });
+        if (error) throw error;
+        await loadAppData();
+        renderAll();
+        setStatus('請假申請已取消。', 'success');
+      } catch (error) { setStatus(error.message, 'error'); }
+    });
+  });
+}
+
+function renderAppraisal() {
+  if (!['supervisor', 'admin'].includes(state.employee?.role)) return;
+  if (!$('appraisalMonth').value) $('appraisalMonth').value = currentMonthValue();
+
+  const pending = (state.leaveRequests?.requests ?? []).filter((r) => r.status === 'pending');
+  $('pendingLeaveTable').innerHTML = state.leaveRequests
+    ? (pending.length ? `
+    <table>
+      <thead><tr><th>員工</th><th>日期</th><th>假別</th><th>事由</th><th>審核</th></tr></thead>
+      <tbody>${pending.map((request) => `
+        <tr>
+          <td>${escapeHtml(request.display_name)}</td>
+          <td>${escapeHtml(request.leave_date)}</td>
+          <td>${leaveTypeLabel(request.leave_type)}</td>
+          <td>${escapeHtml(request.reason ?? '—')}</td>
+          <td>
+            <button class="primary-button" type="button" data-review-leave="${request.id}" data-approved="true">核准</button>
+            <button class="secondary-button" type="button" data-review-leave="${request.id}" data-approved="false">駁回</button>
+          </td>
+        </tr>`).join('')}</tbody>
+    </table>` : '<p class="small">目前沒有待審請假。</p>')
+    : '<p class="small">請假功能尚未啟用（執行 migration 008 後顯示）。</p>';
+  document.querySelectorAll('[data-review-leave]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        if (state.demo) throw new Error('示範模式：接上 Supabase 後才能審核請假。');
+        const { error } = await supabase.rpc('review_leave_request', {
+          p_id: button.dataset.reviewLeave,
+          p_approved: button.dataset.approved === 'true',
+          p_note: $('leaveReviewNote').value.trim() || null,
+        });
+        if (error) throw error;
+        $('leaveReviewNote').value = '';
+        await loadAppData();
+        renderAll();
+        setStatus(button.dataset.approved === 'true' ? '請假已核准。' : '請假已駁回。', 'success');
+      } catch (error) { setStatus(error.message, 'error'); }
+    });
+  });
+
+  const rows = state.appraisal?.employees ?? [];
+  $('appraisalTable').innerHTML = rows.length ? `
+    <table>
+      <thead><tr><th>員工</th><th>出勤天數</th><th>遲到</th><th>早退</th><th>缺下班卡</th><th>請假（核准）</th><th>事／病／特／其他</th><th>待審</th><th>無紀錄（排除公休）</th></tr></thead>
+      <tbody>${rows.map((row) => `
+        <tr>
+          <td>${escapeHtml(row.display_name)}</td>
+          <td>${row.work_days}</td>
+          <td>${row.late_count}</td>
+          <td>${row.early_leave_count}</td>
+          <td>${row.missing_out_count}</td>
+          <td>${row.leave_approved_days} 天</td>
+          <td>${row.leave_personal_days}／${row.leave_sick_days}／${row.leave_annual_days}／${row.leave_other_days}</td>
+          <td>${row.leave_pending_count}</td>
+          <td>${row.no_record_days ?? row.weekday_no_record_days ?? 0} 天</td>
+        </tr>`).join('')}</tbody>
+    </table>` : '<p class="small">尚無考績彙總（執行 migration 008 後顯示）。</p>';
 }
 
 function payrollItemRows(item) {
@@ -1038,11 +1438,20 @@ async function handleClock(kind) {
     p_lng: coords.longitude,
   });
   if (error) throw error;
-  $('clockResult').textContent = kind === 'in'
-    ? `上班打卡成功（距離店面約 ${data.distance_meters} 公尺，${attendanceStatusLabel(data.status)}）。`
-    : `下班打卡成功（距離店面約 ${data.distance_meters} 公尺，本次工時 ${data.hours} 小時，${attendanceStatusLabel(data.status)}）。`;
+  if (kind === 'in') {
+    $('clockResult').textContent = data.already
+      ? `今日已上班打卡（最早 ${formatTime(data.clock_in_at)}），不重複記錄。`
+      : `上班打卡成功（最早 ${formatTime(data.clock_in_at)}，距離店面約 ${data.distance_meters} 公尺，${attendanceStatusLabel(data.status)}）。`;
+  } else {
+    $('clockResult').textContent = data.updated
+      ? `下班時間已更新為最晚 ${formatTime(data.clock_out_at)}（工時 ${data.hours} 小時，${attendanceStatusLabel(data.status)}）。`
+      : `下班打卡成功（最晚 ${formatTime(data.clock_out_at)}，距離店面約 ${data.distance_meters} 公尺，工時 ${data.hours} 小時，${attendanceStatusLabel(data.status)}）。`;
+  }
   await loadAppData();
-  setStatus(kind === 'in' ? '上班打卡完成。' : '下班打卡完成。', 'success');
+  renderAll();
+  setStatus(kind === 'in'
+    ? (data.already ? '今日已上班打卡，不重複記錄。' : '上班打卡完成。')
+    : (data.updated ? '下班時間已更新為最晚。' : '下班打卡完成。'), 'success');
 }
 
 function bindExpansionEvents() {
@@ -1050,6 +1459,34 @@ function bindExpansionEvents() {
     handleClock('in').catch((error) => { $('clockResult').textContent = error.message; setStatus(error.message, 'error'); }));
   $('clockOutButton').addEventListener('click', () =>
     handleClock('out').catch((error) => { $('clockResult').textContent = error.message; setStatus(error.message, 'error'); }));
+
+  $('submitLeaveButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能送出請假申請。');
+      if (!$('leaveDate').value) throw new Error('請先選請假日期。');
+      const { error } = await supabase.rpc('submit_leave_request', {
+        p_leave_date: $('leaveDate').value,
+        p_leave_type: $('leaveType').value,
+        p_reason: $('leaveReason').value.trim() || null,
+      });
+      if (error) throw error;
+      $('leaveReason').value = '';
+      $('leaveResult').textContent = '請假申請已送出，等待主管審核。';
+      await loadAppData();
+      renderAll();
+      setStatus('請假申請已送出。', 'success');
+    } catch (error) {
+      $('leaveResult').textContent = error.message;
+      setStatus(error.message, 'error');
+    }
+  });
+
+  $('appraisalMonth').addEventListener('change', async () => {
+    try {
+      if (!state.demo) await loadAppData();
+      renderAll();
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
 
   $('payrollMonth').addEventListener('change', async () => {
     try {
@@ -1334,7 +1771,7 @@ function renderTodayOverview() {
     : '尚未啟用（migration 004）';
 
   const attendanceRows = state.attendanceSummary?.employees ?? [];
-  const clocked = attendanceRows.filter((row) => row.open_today).length;
+  const clocked = attendanceRows.filter((row) => row.clocked_in_today ?? row.open_today).length;
   $('todayClocked').textContent = attendanceRows.length ? `${clocked} 人` : '—';
   $('todayNotClocked').textContent = attendanceRows.length
     ? `在職 ${attendanceRows.length} 人・尚未上班打卡 ${attendanceRows.length - clocked} 人`
@@ -1459,6 +1896,53 @@ function renderDailyReports() {
       $('dailyReportLog').value = report.manager_log ?? '';
       $('dailyReportCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
+  });
+}
+
+function bindClosureEvents() {
+  const changeMonth = async (offset) => {
+    state.closureMonth = shiftMonthValue(state.closureMonth || taipeiMonthValue(), offset);
+    $('closureCalendarMessage').textContent = '';
+    await refreshClosureData();
+    renderClosureCalendar();
+    renderClosureSettings();
+  };
+  $('closurePrevMonthButton').addEventListener('click', () =>
+    changeMonth(-1).catch((error) => setStatus(error.message, 'error')));
+  $('closureNextMonthButton').addEventListener('click', () =>
+    changeMonth(1).catch((error) => setStatus(error.message, 'error')));
+
+  $('saveFixedClosureButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能修改固定公休日。');
+      const weekday = Number($('fixedClosureWeekday').value);
+      const { data, error } = await supabase.rpc('set_fixed_closure_weekday', {
+        p_weekday: weekday,
+      });
+      if (error) throw error;
+      state.storeClosures = data;
+      await loadAppData();
+      renderAll();
+      setStatus(`固定公休日已改為每${weekdayLabel(weekday)}，員工月曆與考績估算已同步。`, 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+
+  $('addStoreClosureButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能新增公休公告。');
+      if (!$('extraClosureDate').value) throw new Error('請選額外公休日期。');
+      const { data, error } = await supabase.rpc('add_store_closure', {
+        p_closure_date: $('extraClosureDate').value,
+        p_title: $('extraClosureTitle').value.trim() || '店休',
+      });
+      if (error) throw error;
+      state.storeClosures = data;
+      state.closureMonth = $('extraClosureDate').value.slice(0, 7);
+      $('extraClosureTitle').value = '';
+      await loadAppData();
+      renderAll();
+      setStatus('額外公休公告已新增，員工休假月曆已同步。', 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
   });
 }
 
@@ -1635,8 +2119,10 @@ async function init() {
   $('dailyReportDate').value = new Date().toISOString().slice(0, 10);
   $('certDate').value = new Date().toISOString().slice(0, 10);
   $('certEffectiveMonth').value = currentMonthValue(1);
+  state.closureMonth = taipeiMonthValue();
   bindEvents();
   bindExpansionEvents();
+  bindClosureEvents();
   bindGoalChecklistEvents();
 
   if (!supabase) {
