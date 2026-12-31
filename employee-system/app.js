@@ -1261,12 +1261,13 @@ function renderLeave() {
   const requests = leave.requests ?? [];
   $('myLeaveTable').innerHTML = requests.length ? `
     <table>
-      <thead><tr><th>日期</th><th>假別</th><th>事由</th><th>狀態</th><th>審核備註</th><th></th></tr></thead>
+      <thead><tr><th>日期</th><th>假別</th><th>事由</th><th>附件</th><th>狀態</th><th>審核備註</th><th></th></tr></thead>
       <tbody>${requests.map((request) => `
         <tr>
           <td>${escapeHtml(request.leave_date)}</td>
           <td>${leaveTypeLabel(request.leave_type)}</td>
           <td>${escapeHtml(request.reason ?? '—')}</td>
+          <td>${leaveAttachmentCell(request)}</td>
           <td>${leaveStatusLabel(request.status)}</td>
           <td>${escapeHtml(request.review_note ?? '—')}</td>
           <td>${request.status === 'pending'
@@ -1274,6 +1275,7 @@ function renderLeave() {
             : ''}</td>
         </tr>`).join('')}</tbody>
     </table>` : '<p class="small">尚無請假申請。</p>';
+  bindAttachmentButtons();
   document.querySelectorAll('[data-cancel-leave]').forEach((button) => {
     button.addEventListener('click', async () => {
       try {
@@ -1288,6 +1290,24 @@ function renderLeave() {
   });
 }
 
+function leaveAttachmentCell(request) {
+  return request.attachment_path
+    ? `<button class="secondary-button" type="button" data-view-attachment="${escapeHtml(request.attachment_path)}">查看附件</button>`
+    : '—';
+}
+function bindAttachmentButtons() {
+  document.querySelectorAll('[data-view-attachment]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        const { data, error } = await supabase.storage.from('leave-attachments')
+          .createSignedUrl(button.dataset.viewAttachment, 300);
+        if (error) throw error;
+        window.open(data.signedUrl, '_blank');
+      } catch (error) { setStatus(`附件開啟失敗：${error.message}`, 'error'); }
+    });
+  });
+}
+
 function renderAppraisal() {
   if (!['supervisor', 'admin'].includes(state.employee?.role)) return;
   if (!$('appraisalMonth').value) $('appraisalMonth').value = currentMonthValue();
@@ -1296,13 +1316,14 @@ function renderAppraisal() {
   $('pendingLeaveTable').innerHTML = state.leaveRequests
     ? (pending.length ? `
     <table>
-      <thead><tr><th>員工</th><th>日期</th><th>假別</th><th>事由</th><th>審核</th></tr></thead>
+      <thead><tr><th>員工</th><th>日期</th><th>假別</th><th>事由</th><th>附件</th><th>審核</th></tr></thead>
       <tbody>${pending.map((request) => `
         <tr>
           <td>${escapeHtml(request.display_name)}</td>
           <td>${escapeHtml(request.leave_date)}</td>
           <td>${leaveTypeLabel(request.leave_type)}</td>
           <td>${escapeHtml(request.reason ?? '—')}</td>
+          <td>${leaveAttachmentCell(request)}</td>
           <td>
             <button class="primary-button" type="button" data-review-leave="${request.id}" data-approved="true">核准</button>
             <button class="secondary-button" type="button" data-review-leave="${request.id}" data-approved="false">駁回</button>
@@ -1310,6 +1331,7 @@ function renderAppraisal() {
         </tr>`).join('')}</tbody>
     </table>` : '<p class="small">目前沒有待審請假。</p>')
     : '<p class="small">請假功能尚未啟用（執行 migration 008 後顯示）。</p>';
+  bindAttachmentButtons();
   document.querySelectorAll('[data-review-leave]').forEach((button) => {
     button.addEventListener('click', async () => {
       try {
@@ -1464,13 +1486,33 @@ function bindExpansionEvents() {
     try {
       if (state.demo) throw new Error('示範模式：接上 Supabase 後才能送出請假申請。');
       if (!$('leaveDate').value) throw new Error('請先選請假日期。');
+      const file = $('leaveAttachment').files?.[0] ?? null;
+      if ($('leaveType').value === 'sick' && !file) {
+        throw new Error('病假需附證明附件（就醫證明照片或 PDF）。');
+      }
+      let attachmentPath = null;
+      if (file) {
+        if (file.size > 10 * 1024 * 1024) throw new Error('附件超過 10MB，請壓縮後再上傳。');
+        if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+          throw new Error('附件只接受照片或 PDF。');
+        }
+        const safeName = file.name.replace(/[^\w.\-]+/g, '_');
+        attachmentPath = `${state.employee.id}/${Date.now()}-${safeName}`;
+        $('leaveResult').textContent = '附件上傳中…';
+        const { error: uploadError } = await supabase.storage.from('leave-attachments')
+          .upload(attachmentPath, file, { contentType: file.type });
+        if (uploadError) throw new Error(`附件上傳失敗：${uploadError.message}`);
+      }
       const { error } = await supabase.rpc('submit_leave_request', {
         p_leave_date: $('leaveDate').value,
         p_leave_type: $('leaveType').value,
         p_reason: $('leaveReason').value.trim() || null,
+        p_attachment_path: attachmentPath,
+        p_attachment_name: file?.name ?? null,
       });
       if (error) throw error;
       $('leaveReason').value = '';
+      $('leaveAttachment').value = '';
       $('leaveResult').textContent = '請假申請已送出，等待主管審核。';
       await loadAppData();
       renderAll();
