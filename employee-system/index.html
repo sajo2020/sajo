@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://tjbgtwbejijdfahxfupl.supabase.co wss://tjbgtwbejijdfahxfupl.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://access.line.me">
   <title>砂舟夥伴系統</title>
-  <link rel="stylesheet" href="styles.css?v=20261231f">
-  <script src="config.js?v=20261231f"></script>
+  <link rel="stylesheet" href="styles.css?v=20270101a">
+  <script src="config.js?v=20270101a"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -58,6 +58,18 @@
         <span id="roleBadge" class="badge">員工</span>
       </section>
 
+      <div id="homeAssessmentReview" class="assessment-review-banner hidden"></div>
+      <section id="adminReminderCard" class="card reminder-card hidden">
+        <div class="section-head">
+          <div>
+            <h2>管理提醒</h2>
+            <p>有員工送件待處理，點「前往處理」直接跳到對應管理頁。</p>
+          </div>
+          <span id="adminReminderBadge" class="badge">0 件</span>
+        </div>
+        <div id="adminReminderList"></div>
+      </section>
+
       <section class="card welcome-card">
         <p class="eyebrow">歡迎回來</p>
         <h2 id="welcomeGreeting">你好</h2>
@@ -98,18 +110,6 @@
         <div class="button-row">
           <button class="secondary-button" type="button" data-go-tab="sop">對照 SOP 位階要求</button>
         </div>
-      </section>
-
-      <div id="homeAssessmentReview" class="assessment-review-banner hidden"></div>
-      <section id="adminReminderCard" class="card reminder-card hidden">
-        <div class="section-head">
-          <div>
-            <h2>管理提醒</h2>
-            <p>有員工送件待處理，點「前往處理」直接跳到對應管理頁。</p>
-          </div>
-          <span id="adminReminderBadge" class="badge">0 件</span>
-        </div>
-        <div id="adminReminderList"></div>
       </section>
 
       <section id="monthlyGoalCard" class="card goal-card">
@@ -709,6 +709,6 @@
       <p>正式積分以主管評鑑與認證為準；獎金以每月鎖定結算為準。</p>
     </footer>
   </main>
-  <script type="module" src="app.js?v=20261231f"></script>
+  <script type="module" src="app.js?v=20270101a"></script>
 </body>
 </html>
