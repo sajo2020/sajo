@@ -615,19 +615,19 @@ function renderAdminReminders() {
 }
 
 function renderAssessmentReview() {
-  const banner = $('assessmentReviewBanner');
   const review = state.assessmentReview;
-  if (!review?.review_decision) {
-    banner.className = 'assessment-review-banner hidden';
-    banner.innerHTML = '';
-    return;
-  }
-  const approved = review.review_decision === 'approved';
-  banner.className = `assessment-review-banner ${approved ? 'approved' : 'returned'}`;
-  banner.innerHTML = `
-    <strong>${approved ? '主管已核可你的自評' : '主管退件：請依回覆補強後重新送出'}</strong>
+  const html = review?.review_decision ? `
+    <strong>${review.review_decision === 'approved' ? '主管已核可你的自評' : '主管退件：請依回覆補強後重新送出'}</strong>
     ${review.review_message ? `<p>${escapeHtml(review.review_message)}</p>` : ''}
-    <p class="small">${escapeHtml(review.reviewer_name ?? '主管')}｜${formatDateTime(review.reviewed_at)}</p>`;
+    <p class="small">${escapeHtml(review.reviewer_name ?? '主管')}｜${formatDateTime(review.reviewed_at)}</p>` : '';
+  for (const id of ['assessmentReviewBanner', 'homeAssessmentReview']) {
+    const banner = $(id);
+    if (!banner) continue;
+    banner.className = review?.review_decision
+      ? `assessment-review-banner ${review.review_decision === 'approved' ? 'approved' : 'returned'}`
+      : 'assessment-review-banner hidden';
+    banner.innerHTML = html;
+  }
 }
 
 async function reviewAssessment(employeeId, decision) {
