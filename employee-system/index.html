@@ -319,7 +319,14 @@
       </div>
 
       <div class="tab-panel" data-tab-panel="admin">
-      <section id="dailyReportCard" class="card hidden">
+      <nav class="admin-subnav" aria-label="管理分類">
+        <button type="button" data-admin-group-button="today">今天</button>
+        <button type="button" data-admin-group-button="people">人事</button>
+        <button type="button" data-admin-group-button="attendance">出勤考績</button>
+        <button type="button" data-admin-group-button="money">薪資獎金</button>
+        <button type="button" data-admin-group-button="certify">認證設定</button>
+      </nav>
+      <section id="dailyReportCard" class="card hidden" data-admin-group="today">
         <div class="section-head">
           <div>
             <h2>每日業績回報</h2>
@@ -343,7 +350,7 @@
         <div id="dailyReportTable" class="table-wrap"></div>
       </section>
 
-      <section id="todayOverviewCard" class="card hidden">
+      <section id="todayOverviewCard" class="card hidden" data-admin-group="today">
         <div class="section-head">
           <div>
             <h2>今天</h2>
@@ -361,7 +368,7 @@
         <ul id="todayTasks" class="today-tasks"></ul>
       </section>
 
-      <section id="loginActivityCard" class="card hidden">
+      <section id="loginActivityCard" class="card hidden" data-admin-group="people">
         <div class="section-head">
           <div>
             <h2>員工登入紀錄</h2>
@@ -375,7 +382,7 @@
         <div id="loginEventsTable" class="table-wrap"></div>
       </section>
 
-      <section id="chickenCountCard" class="card hidden">
+      <section id="chickenCountCard" class="card hidden" data-admin-group="today">
         <div class="section-head">
           <div>
             <h2>閉店上傳今日雞量</h2>
@@ -396,7 +403,7 @@
         <div id="chickenDailyTable" class="table-wrap"></div>
       </section>
 
-      <section id="supervisorCard" class="card hidden">
+      <section id="supervisorCard" class="card hidden" data-admin-group="certify">
         <div class="section-head">
           <div>
             <h2>主管核定</h2>
@@ -424,7 +431,7 @@
         <div id="teamTable" class="table-wrap"></div>
       </section>
 
-      <section id="adminCard" class="card hidden">
+      <section id="adminCard" class="card hidden" data-admin-group="people">
         <div class="section-head">
           <div>
             <h2>管理員：綁定 LINE 身分</h2>
@@ -439,7 +446,7 @@
         <button id="bindButton" class="primary-button" type="button">完成綁定</button>
       </section>
 
-      <section id="memberCard" class="card hidden">
+      <section id="memberCard" class="card hidden" data-admin-group="people">
         <div class="section-head">
           <div>
             <h2>成員管理</h2>
@@ -480,7 +487,7 @@
         </div>
       </section>
 
-      <section id="settingsCard" class="card hidden">
+      <section id="settingsCard" class="card hidden" data-admin-group="certify">
         <div class="section-head">
           <div>
             <h2>打卡設定</h2>
@@ -502,7 +509,7 @@
         </div>
       </section>
 
-      <section id="closureSettingsCard" class="card hidden">
+      <section id="closureSettingsCard" class="card hidden" data-admin-group="attendance">
         <div class="section-head">
           <div>
             <h2>公休日設定</h2>
@@ -539,7 +546,7 @@
         <div id="storeClosureTable" class="table-wrap"></div>
       </section>
 
-      <section id="attendanceAdminCard" class="card hidden">
+      <section id="attendanceAdminCard" class="card hidden" data-admin-group="attendance">
         <div class="section-head">
           <div>
             <h2>主管：出勤總覽與修正</h2>
@@ -560,7 +567,7 @@
         <button id="adjustAttendanceButton" class="primary-button" type="button">儲存修正</button>
       </section>
 
-      <section id="appraisalCard" class="card hidden">
+      <section id="appraisalCard" class="card hidden" data-admin-group="attendance">
         <div class="section-head">
           <div>
             <h2>主管：考績評鑑</h2>
@@ -577,7 +584,7 @@
         <p class="small">「無紀錄」為截至今日的應出勤日估算，已排除固定公休與額外公休日，且無出勤、無核准請假才計入；輪休排班開啟後再改以個人排班計算。</p>
       </section>
 
-      <section id="payrollAdminCard" class="card hidden">
+      <section id="payrollAdminCard" class="card hidden" data-admin-group="money">
         <div class="section-head">
           <div>
             <h2>主管：每月計薪</h2>
@@ -605,7 +612,7 @@
         <button id="updatePayrollItemButton" class="primary-button" type="button">儲存調整</button>
       </section>
 
-      <section id="bonusAdminCard" class="card hidden">
+      <section id="bonusAdminCard" class="card hidden" data-admin-group="money">
         <div class="section-head">
           <div>
             <h2>主管／管理員：月底獎金結算</h2>

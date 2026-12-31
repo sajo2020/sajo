@@ -47,6 +47,7 @@ const state = {
   myPayroll: null,
   editingMemberId: null,
   activeTab: 'home',
+  adminGroup: 'today',
   monthlyGoal: null,
   checklists: { opening: null, closing: null },
   checklistKind: 'opening',
@@ -83,6 +84,15 @@ function showOnly(view) {
 
 const TAB_NAMES = ['home', 'clock', 'checklist', 'sop', 'assess', 'money', 'admin'];
 
+function applyAdminGroup() {
+  document.querySelectorAll('[data-admin-group]').forEach((card) => {
+    card.classList.toggle('admin-group-hidden', card.dataset.adminGroup !== state.adminGroup);
+  });
+  document.querySelectorAll('[data-admin-group-button]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.adminGroupButton === state.adminGroup);
+  });
+}
+
 function applyTab() {
   if (!TAB_NAMES.includes(state.activeTab)) state.activeTab = 'home';
   document.querySelectorAll('[data-tab-panel]').forEach((panel) => {
@@ -93,6 +103,7 @@ function applyTab() {
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
   });
+  applyAdminGroup();
 }
 
 function switchTab(tab) {
@@ -2065,6 +2076,13 @@ function bindGoalChecklistEvents() {
 }
 
 function bindEvents() {
+  document.querySelectorAll('[data-admin-group-button]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.adminGroup = button.dataset.adminGroupButton;
+      applyAdminGroup();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
   document.querySelectorAll('[data-tab]').forEach((button) => {
     button.addEventListener('click', () => switchTab(button.dataset.tab));
   });

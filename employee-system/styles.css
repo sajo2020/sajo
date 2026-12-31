@@ -331,3 +331,8 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
   .closure-day strong { font-size: 15px; }
   .closure-day small { font-size: 10px; }
 }
+
+.admin-subnav { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 12px; position: sticky; top: 0; z-index: 5; background: var(--bg, #faf6ef); }
+.admin-subnav button { flex: 0 0 auto; border: 1px solid #d8c9ae; background: #fffdf8; color: #5b4632; border-radius: 999px; padding: 8px 16px; font-size: 15px; cursor: pointer; }
+.admin-subnav button.active { background: #8c2f2f; border-color: #8c2f2f; color: #fff8ec; font-weight: 700; }
+.admin-group-hidden { display: none !important; }
