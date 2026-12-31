@@ -526,7 +526,7 @@ async function loadAppData() {
   if (['supervisor', 'admin'].includes(state.employee.role)) {
     const { data, error } = await supabase
       .from('employees')
-      .select('id,display_name,role,pool_type,auth_user_id,active,employment_type,hire_date,base_salary,hourly_wage')
+      .select('id,display_name,role,pool_type,auth_user_id,active,employment_type,hire_date,birth_date,phone,base_salary,hourly_wage')
       .order('display_name');
     if (error) throw error;
     state.employees = data ?? [];
@@ -584,7 +584,7 @@ async function handleSession(session) {
 
   const { data: employee, error } = await supabase
     .from('employees')
-    .select('id,display_name,role,pool_type,auth_user_id,active,employment_type,hire_date,base_salary,hourly_wage')
+    .select('id,display_name,role,pool_type,auth_user_id,active,employment_type,hire_date,birth_date,phone,base_salary,hourly_wage')
     .eq('auth_user_id', state.user.id)
     .maybeSingle();
   if (error) throw error;
@@ -924,13 +924,15 @@ function renderMembers() {
   const isAdmin = state.employee?.role === 'admin';
   $('memberTable').innerHTML = `
     <table>
-      <thead><tr><th>姓名</th><th>角色</th><th>正職／兼職</th><th>到職日</th><th>LINE 綁定</th><th>狀態</th>${isAdmin ? '<th>操作</th>' : ''}</tr></thead>
+      <thead><tr><th>姓名</th><th>角色</th><th>正職／兼職</th><th>到職日</th><th>生日</th><th>電話</th><th>LINE 綁定</th><th>狀態</th>${isAdmin ? '<th>操作</th>' : ''}</tr></thead>
       <tbody>${members.map((member) => `
         <tr>
           <td>${escapeHtml(member.display_name)}</td>
           <td>${roleLabel(member.role)}</td>
           <td>${employmentLabel(member.employment_type)}</td>
           <td>${escapeHtml(member.hire_date ?? '—')}</td>
+          <td>${escapeHtml(member.birth_date ?? '—')}</td>
+          <td>${member.phone ? `<a href="tel:${escapeHtml(member.phone)}">${escapeHtml(member.phone)}</a>` : '—'}</td>
           <td>${(member.bound ?? member.auth_user_id) ? '已綁定' : '未綁定'}</td>
           <td>${member.active === false ? '已停用' : '啟用中'}</td>
           ${isAdmin ? `<td><div class="row-actions">
@@ -951,6 +953,8 @@ function renderMembers() {
       $('memberPool').value = member.pool_type;
       $('memberEmployment').value = member.employment_type ?? 'full_time';
       $('memberHireDate').value = member.hire_date ?? '';
+      $('memberBirthDate').value = member.birth_date ?? '';
+      $('memberPhone').value = member.phone ?? '';
       $('memberBaseSalary').value = member.base_salary ?? '';
       $('memberHourlyWage').value = member.hourly_wage ?? '';
       $('memberSaveButton').textContent = '儲存編輯';
@@ -1557,6 +1561,8 @@ function bindExpansionEvents() {
         p_pool_type: $('memberPool').value,
         p_employment_type: $('memberEmployment').value,
         p_hire_date: $('memberHireDate').value || null,
+        p_birth_date: $('memberBirthDate').value || null,
+        p_phone: $('memberPhone').value.trim() || null,
         p_base_salary: $('memberBaseSalary').value === '' ? null : Number($('memberBaseSalary').value),
         p_hourly_wage: $('memberHourlyWage').value === '' ? null : Number($('memberHourlyWage').value),
       };
