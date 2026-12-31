@@ -8,8 +8,8 @@ import {
   coefficientForScore,
   nextStationSuggestions,
   summarizeLevels,
-} from './calculations.js?v=20270101a';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270101a';
+} from './calculations.js?v=20270101b';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270101b';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -1685,6 +1685,26 @@ function renderAppraisal() {
         </tr>`).join('')}</tbody>
     </table>` : '<p class="small">目前沒有待審請假。</p>')
     : '<p class="small">請假功能尚未啟用（執行 migration 008 後顯示）。</p>';
+  const reviewed = (state.leaveRequests?.requests ?? [])
+    .filter((r) => ['approved', 'rejected'].includes(r.status)).slice(0, 20);
+  $('reviewedLeaveTable').innerHTML = reviewed.length ? `
+    <table>
+      <thead><tr><th>員工</th><th>日期</th><th>假別</th><th>狀態</th><th>主管回覆</th><th>改判</th></tr></thead>
+      <tbody>${reviewed.map((request) => `
+        <tr>
+          <td>${escapeHtml(request.display_name)}</td>
+          <td>${escapeHtml(request.leave_date)}</td>
+          <td>${leaveTypeLabel(request.leave_type)}</td>
+          <td>${leaveStatusLabel(request.status)}</td>
+          <td>${escapeHtml(request.review_note ?? '—')}</td>
+          <td>
+            <textarea rows="2" data-leave-review-message="${request.id}" placeholder="改判回覆（改駁回必填原因）"></textarea>
+            ${request.status === 'approved'
+              ? `<button class="secondary-button" type="button" data-review-leave="${request.id}" data-approved="false">改駁回</button>`
+              : `<button class="primary-button" type="button" data-review-leave="${request.id}" data-approved="true">改核准</button>`}
+          </td>
+        </tr>`).join('')}</tbody>
+    </table>` : '<p class="small">目前沒有已審核請假。</p>';
   bindAttachmentButtons();
   document.querySelectorAll('[data-review-leave]').forEach((button) => {
     button.addEventListener('click', async () => {

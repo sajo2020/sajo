@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://tjbgtwbejijdfahxfupl.supabase.co wss://tjbgtwbejijdfahxfupl.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://access.line.me">
   <title>砂舟夥伴系統</title>
-  <link rel="stylesheet" href="styles.css?v=20270101a">
-  <script src="config.js?v=20270101a"></script>
+  <link rel="stylesheet" href="styles.css?v=20270101b">
+  <script src="config.js?v=20270101b"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -651,6 +651,9 @@
         <h3>待審請假</h3>
         <p class="small">每筆請假下方可填主管回覆：核准可寫安排說明，駁回必須寫原因，員工在自己的請假紀錄看得到。</p>
         <div id="pendingLeaveTable" class="table-wrap"></div>
+        <h3>已審核請假（可改判）</h3>
+        <p class="small">核准後若排班有變可改駁回（必填原因），駁回也可改核准；員工請假紀錄與公休月曆會同步更新。</p>
+        <div id="reviewedLeaveTable" class="table-wrap"></div>
         <h3>每月考績彙總</h3>
         <label class="field"><span>月份</span><input id="appraisalMonth" type="month"></label>
         <div id="appraisalTable" class="table-wrap"></div>
@@ -709,6 +712,6 @@
       <p>正式積分以主管評鑑與認證為準；獎金以每月鎖定結算為準。</p>
     </footer>
   </main>
-  <script type="module" src="app.js?v=20270101a"></script>
+  <script type="module" src="app.js?v=20270101b"></script>
 </body>
 </html>
