@@ -336,11 +336,11 @@
 
       <div class="tab-panel" data-tab-panel="admin">
       <nav class="admin-subnav" aria-label="管理分類">
-        <button type="button" data-admin-group-button="today">今天</button>
-        <button type="button" data-admin-group-button="people">人事</button>
-        <button type="button" data-admin-group-button="attendance">出勤考績</button>
-        <button type="button" data-admin-group-button="money">薪資獎金</button>
-        <button type="button" data-admin-group-button="certify">認證設定</button>
+        <button type="button" data-admin-group-button="today">今天<span class="group-badge hidden" data-group-badge="today"></span></button>
+        <button type="button" data-admin-group-button="people">人事<span class="group-badge hidden" data-group-badge="people"></span></button>
+        <button type="button" data-admin-group-button="attendance">出勤考績<span class="group-badge hidden" data-group-badge="attendance"></span></button>
+        <button type="button" data-admin-group-button="money">薪資獎金<span class="group-badge hidden" data-group-badge="money"></span></button>
+        <button type="button" data-admin-group-button="certify">認證設定<span class="group-badge hidden" data-group-badge="certify"></span></button>
       </nav>
       <section id="dailyReportCard" class="card hidden" data-admin-group="today">
         <div class="section-head">
@@ -648,7 +648,7 @@
           <span class="badge">主管／管理員</span>
         </div>
         <h3>待審請假</h3>
-        <label class="field"><span>審核備註（選填，核准／駁回共用）</span><input id="leaveReviewNote" type="text" placeholder="例如：已確認排班可支援"></label>
+        <p class="small">每筆請假下方可填主管回覆：核准可寫安排說明，駁回必須寫原因，員工在自己的請假紀錄看得到。</p>
         <div id="pendingLeaveTable" class="table-wrap"></div>
         <h3>每月考績彙總</h3>
         <label class="field"><span>月份</span><input id="appraisalMonth" type="month"></label>

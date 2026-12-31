@@ -375,3 +375,10 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
 }
 .reminder-go { color: var(--brand); font-weight: 900; white-space: nowrap; }
 .card-flash { outline: 3px solid var(--gold); outline-offset: 2px; transition: outline-color .3s; }
+
+.group-badge {
+  display: inline-block; min-width: 20px; margin-left: 6px; padding: 1px 6px;
+  border-radius: 999px; background: #c62828; color: #fff;
+  font-size: 12px; font-weight: 900; text-align: center; vertical-align: 1px;
+}
+.admin-subnav button.active .group-badge { background: #fff; color: #c62828; }

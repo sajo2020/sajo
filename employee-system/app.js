@@ -567,6 +567,17 @@ function renderAdminReminders() {
   const badge = $('adminTabBadge');
   badge.textContent = String(total);
   badge.classList.toggle('hidden', total <= 0);
+  const groupCounts = {
+    people: reminders?.unbound_identities?.length ?? 0,
+    attendance: reminders?.pending_leaves?.length ?? 0,
+    certify: reminders?.submitted_assessments?.length ?? 0,
+    today: 0, money: 0,
+  };
+  document.querySelectorAll('[data-group-badge]').forEach((el) => {
+    const count = isSupervisor ? (groupCounts[el.dataset.groupBadge] ?? 0) : 0;
+    el.textContent = String(count);
+    el.classList.toggle('hidden', count <= 0);
+  });
   const card = $('adminReminderCard');
   card.classList.toggle('hidden', !isSupervisor || total <= 0);
   if (!isSupervisor || total <= 0) { $('adminReminderList').innerHTML = ''; return; }
@@ -1597,7 +1608,7 @@ function renderLeave() {
   const requests = leave.requests ?? [];
   $('myLeaveTable').innerHTML = requests.length ? `
     <table>
-      <thead><tr><th>日期</th><th>假別</th><th>事由</th><th>附件</th><th>狀態</th><th>審核備註</th><th></th></tr></thead>
+      <thead><tr><th>日期</th><th>假別</th><th>事由</th><th>附件</th><th>狀態</th><th>主管回覆</th><th></th></tr></thead>
       <tbody>${requests.map((request) => `
         <tr>
           <td>${escapeHtml(request.leave_date)}</td>
@@ -1661,6 +1672,7 @@ function renderAppraisal() {
           <td>${escapeHtml(request.reason ?? '—')}</td>
           <td>${leaveAttachmentCell(request)}</td>
           <td>
+            <textarea rows="2" data-leave-review-message="${request.id}" placeholder="主管回覆：核准安排說明，或駁回原因（駁回必填）"></textarea>
             <button class="primary-button" type="button" data-review-leave="${request.id}" data-approved="true">核准</button>
             <button class="secondary-button" type="button" data-review-leave="${request.id}" data-approved="false">駁回</button>
           </td>
@@ -1671,14 +1683,21 @@ function renderAppraisal() {
   document.querySelectorAll('[data-review-leave]').forEach((button) => {
     button.addEventListener('click', async () => {
       try {
+        const approved = button.dataset.approved === 'true';
+        const messageEl = document.querySelector(`[data-leave-review-message="${button.dataset.reviewLeave}"]`);
+        const message = messageEl?.value.trim() ?? '';
+        if (!approved && !message) {
+          setStatus('駁回請假必須填寫回覆訊息，說明原因。', 'error');
+          messageEl?.focus();
+          return;
+        }
         if (state.demo) throw new Error('示範模式：接上 Supabase 後才能審核請假。');
         const { error } = await supabase.rpc('review_leave_request', {
           p_id: button.dataset.reviewLeave,
-          p_approved: button.dataset.approved === 'true',
-          p_note: $('leaveReviewNote').value.trim() || null,
+          p_approved: approved,
+          p_note: message || null,
         });
         if (error) throw error;
-        $('leaveReviewNote').value = '';
         await loadAppData();
         renderAll();
         setStatus(button.dataset.approved === 'true' ? '請假已核准。' : '請假已駁回。', 'success');
