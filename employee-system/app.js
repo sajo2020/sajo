@@ -8,8 +8,8 @@ import {
   coefficientForScore,
   nextStationSuggestions,
   summarizeLevels,
-} from './calculations.js?v=20261231e';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20261231e';
+} from './calculations.js?v=20261231f';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20261231f';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -656,17 +656,19 @@ async function reviewAssessment(employeeId, decision) {
     setStatus(decision === 'approved' ? '示範模式：已模擬核可並回覆員工。' : '示範模式：已模擬退件並回覆員工。', 'success');
     return;
   }
+  const applyFormal = document.querySelector(`[data-review-apply="${employeeId}"]`)?.checked ?? true;
   const { data, error } = await supabase.rpc('review_self_assessment', {
     p_employee_id: employeeId,
     p_decision: decision,
     p_message: message || null,
+    p_apply_formal: applyFormal,
   });
   if (error) throw error;
   state.submittedAssessments = data ?? [];
   const { data: reminders, error: remindersError } = await supabase.rpc('get_admin_reminders');
   if (!remindersError) state.adminReminders = reminders;
   renderAll();
-  setStatus(decision === 'approved' ? '已核可，員工在自評分頁看得到你的回覆。' : '已退件，員工在自評分頁看得到補強說明。', 'success');
+  setStatus(decision === 'approved' ? '已核可並同步正式等級，員工重新整理後級別與積分會更新。' : '已退件，員工在自評分頁看得到補強說明。', 'success');
 }
 
 function renderSubmittedAssessments() {
@@ -696,6 +698,10 @@ function renderSubmittedAssessments() {
           <span>${reviewed ? '重新審核回覆（改判時填寫）' : '審核回覆訊息'}</span>
           <textarea rows="2" data-review-message="${escapeHtml(item.employee_id)}"
             placeholder="核可原因，或退件需補強之處（退件必填）">${escapeHtml(drafts[item.employee_id] ?? '')}</textarea>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" data-review-apply="${escapeHtml(item.employee_id)}" checked>
+          <span>核可時同步核定為正式等級（本月生效，級別／積分／加給立即連動）</span>
         </label>
         <div class="button-row">
           <button type="button" class="primary-button" data-review-decision="approved" data-review-employee="${escapeHtml(item.employee_id)}">核可</button>
