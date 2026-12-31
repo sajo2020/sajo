@@ -8,8 +8,8 @@ import {
   coefficientForScore,
   nextStationSuggestions,
   summarizeLevels,
-} from './calculations.js';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js';
+} from './calculations.js?v=20261231e';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20261231e';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
