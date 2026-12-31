@@ -2,6 +2,8 @@ import {
   STATIONS,
   LEVELS,
   bonusPool,
+  checklistProgress,
+  monthlyGoalProgress,
   calculateEmployeeBonus,
   coefficientForScore,
   nextStationSuggestions,
@@ -45,6 +47,9 @@ const state = {
   myPayroll: null,
   editingMemberId: null,
   activeTab: 'home',
+  monthlyGoal: null,
+  checklists: { opening: null, closing: null },
+  checklistKind: 'opening',
 };
 
 const demoEmployees = [
@@ -68,7 +73,7 @@ function showOnly(view) {
   $('logoutButton').classList.toggle('hidden', view === 'login' || state.demo);
 }
 
-const TAB_NAMES = ['home', 'clock', 'sop', 'assess', 'money', 'admin'];
+const TAB_NAMES = ['home', 'clock', 'checklist', 'sop', 'assess', 'money', 'admin'];
 
 function applyTab() {
   if (!TAB_NAMES.includes(state.activeTab)) state.activeTab = 'home';
@@ -323,6 +328,10 @@ function renderAll() {
   $('settingsCard').classList.toggle('hidden', state.employee.role !== 'admin');
   $('adminCard').classList.toggle('hidden', state.employee.role !== 'admin');
   $('adminTabButton').classList.toggle('hidden', !isSupervisor);
+  $('todayOverviewCard').classList.toggle('hidden', !isSupervisor);
+  $('chickenCountCard').classList.toggle('hidden', !isSupervisor);
+  $('saveChickenTargetButton').classList.toggle('hidden', state.employee.role !== 'admin');
+  $('checklistResetButton').classList.toggle('hidden', !isSupervisor);
   if (state.activeTab === 'admin' && !isSupervisor) state.activeTab = 'home';
   renderStations();
   renderSummary();
@@ -335,6 +344,9 @@ function renderAll() {
   renderAttendanceAdmin();
   renderPayroll();
   renderSop();
+  renderMonthlyGoal();
+  renderChecklist();
+  renderTodayOverview();
   applyTab();
 }
 
@@ -450,6 +462,31 @@ function initDemo() {
     rice: 'l1', noodles: 'l2', drinks: 'l2', cashier_pickup: 'l0', inventory: 'not_exposed',
   };
   state.formalLevels = { ...state.selfLevels };
+  state.monthlyGoal = {
+    month: monthDate(currentMonthValue()), target: 740, total: 512,
+    achievement_rate: 69.2, uploaded_days: 16, latest_date: null, latest_count: 34,
+    today_count: null, trigger_line: 721, remaining_to_trigger: 209,
+    remaining_to_target: 228, estimated_pool: 0,
+    milestones: [
+      { label: '獎金啟動', value: 721, reached: false },
+      { label: '達標', value: 740, reached: false },
+      { label: '進階', value: 815, reached: false },
+      { label: '挑戰', value: 840, reached: false },
+    ],
+    daily: [{ work_date: new Date().toISOString().slice(0, 10), chicken_count: 34 }],
+  };
+  const demoChecklist = (kind, titles) => ({
+    kind, work_date: new Date().toISOString().slice(0, 10),
+    items: titles.map((title, index) => ({
+      id: `demo-${kind}-${index}`, title, sort_order: index + 1,
+      status: index === 0 ? 'done' : 'pending',
+      done_by_name: index === 0 ? '吳耿誌（示範）' : null, done_at: null, note: null,
+    })),
+  });
+  state.checklists = {
+    opening: demoChecklist('opening', ['擦檯面與工作區清潔', '檢查瓦斯與設備', '煮雞備雞', '煮飯', '備料與醬料檢查', '飲料基底準備', '收銀／POS 開機與找零', '線上接單開啟']),
+    closing: demoChecklist('closing', ['結清與對帳', '食材保存與標示日期', '設備清潔', '瓦斯關閉確認', '垃圾與回收', '盤點並上傳今日雞量', '線上接單關閉', '門窗水電確認']),
+  };
   state.activeTab = 'home';
   showOnly('app');
   loadBonusContext().then(renderAll);
@@ -658,6 +695,13 @@ async function loadExpansionData() {
 
   const { data: myPayroll, error: payrollError } = await supabase.rpc('get_my_payroll', { p_month: month });
   if (!payrollError) state.myPayroll = myPayroll;
+
+  const { data: goal, error: goalError } = await supabase.rpc('get_monthly_goal', { p_month: month });
+  if (!goalError) state.monthlyGoal = goal;
+  for (const kind of ['opening', 'closing']) {
+    const { data: checklist, error: checklistError } = await supabase.rpc('get_checklist', { p_kind: kind });
+    if (!checklistError) state.checklists[kind] = checklist;
+  }
 
   if (['supervisor', 'admin'].includes(state.employee.role)) {
     const { data: members, error: membersError } = await supabase.rpc('list_employees');
@@ -1044,6 +1088,252 @@ function bindExpansionEvents() {
   });
 }
 
+
+// ---------- 月目標 / 開閉店檢查表 / 今天總覽（migration 004） ----------
+function goalProgress() {
+  const goal = state.monthlyGoal;
+  if (!goal) return null;
+  return monthlyGoalProgress({
+    total: goal.total, target: goal.target, triggerLine: goal.trigger_line,
+  });
+}
+
+function renderMonthlyGoal() {
+  const goal = state.monthlyGoal;
+  const progress = goalProgress();
+  if (!goal || !progress) {
+    $('monthlyGoalRate').textContent = '尚未啟用';
+    $('monthlyGoalLine').textContent = '本月累計 — 支／目標 740 支';
+    $('monthlyGoalBar').style.width = '0%';
+    $('monthlyGoalBarWrap').setAttribute('aria-valuenow', '0');
+    $('monthlyGoalMilestones').innerHTML = '';
+    $('monthlyGoalDetail').textContent = '執行 migration 004 後，閉店上傳雞量就會顯示達成率。';
+    $('chickenDailyTable').innerHTML = '';
+    return;
+  }
+  $('monthlyGoalRate').textContent = `達成率 ${progress.achievementRate}%`;
+  $('monthlyGoalLine').textContent =
+    `本月累計 ${progress.total} 支／目標 ${progress.target} 支`;
+  $('monthlyGoalBar').style.width = `${progress.progressPercent}%`;
+  $('monthlyGoalBarWrap').setAttribute('aria-valuenow', String(progress.progressPercent));
+  $('monthlyGoalMilestones').innerHTML = progress.milestones.map((milestone) => `
+    <span class="milestone ${milestone.reached ? 'reached' : ''}">
+      ${milestone.reached ? '✓ ' : ''}${escapeHtml(milestone.label)} ${milestone.value} 支
+    </span>`).join('');
+  const parts = [];
+  if (goal.latest_count != null) {
+    parts.push(`最近上傳 ${escapeHtml(goal.latest_date ?? '')}：${goal.latest_count} 支（已上傳 ${goal.uploaded_days ?? 0} 天）`);
+  } else {
+    parts.push('本月尚未上傳雞量，閉店後請主管上傳。');
+  }
+  if (progress.remainingToTrigger > 0) {
+    parts.push(`距獎金啟動線 ${progress.triggerLine} 支還差 ${progress.remainingToTrigger} 支`);
+  } else {
+    parts.push(`已過獎金啟動線，預估獎金池 ${money(progress.estimatedPool)}（未乘品質係數，月底鎖定為準）`);
+  }
+  if (progress.remainingToTarget > 0) parts.push(`距達標還差 ${progress.remainingToTarget} 支`);
+  $('monthlyGoalDetail').textContent = parts.join('；') + '。';
+
+  if (document.activeElement?.id !== 'chickenTarget') {
+    $('chickenTarget').value = goal.target ?? 740;
+  }
+  const daily = goal.daily ?? [];
+  $('chickenDailyTable').innerHTML = daily.length ? `
+    <table>
+      <thead><tr><th>日期</th><th>雞量（支）</th></tr></thead>
+      <tbody>${daily.map((row) => `
+        <tr><td>${escapeHtml(row.work_date)}</td><td>${row.chicken_count}</td></tr>`).join('')}
+      </tbody>
+    </table>` : '<p class="small">本月尚無上傳紀錄。</p>';
+}
+
+function checklistSummary(kind) {
+  const checklist = state.checklists[kind];
+  if (!checklist) return null;
+  return { checklist, progress: checklistProgress(checklist.items ?? []) };
+}
+
+function renderChecklist() {
+  const kind = state.checklistKind;
+  $('checklistOpeningButton').classList.toggle('active-kind', kind === 'opening');
+  $('checklistClosingButton').classList.toggle('active-kind', kind === 'closing');
+  const summary = checklistSummary(kind);
+  if (!summary) {
+    $('checklistProgressBadge').textContent = '尚未啟用';
+    $('checklistNext').textContent = '執行 migration 004 後顯示今日檢查表。';
+    $('checklistBar').style.width = '0%';
+    $('checklistBarWrap').setAttribute('aria-valuenow', '0');
+    $('checklistItems').innerHTML = '';
+    $('checklistNote').textContent = '';
+    return;
+  }
+  const { checklist, progress } = summary;
+  $('checklistProgressBadge').textContent =
+    `${kind === 'opening' ? '開店' : '閉店'} ${progress.handled}／${progress.total}`;
+  $('checklistNext').textContent = progress.next
+    ? `建議依序做：${progress.next.title}`
+    : '全部完成，今天辛苦了。';
+  $('checklistBar').style.width = `${progress.percent}%`;
+  $('checklistBarWrap').setAttribute('aria-valuenow', String(progress.percent));
+  $('checklistItems').innerHTML = (checklist.items ?? []).map((item) => `
+    <div class="checklist-item status-${escapeHtml(item.status)}">
+      <div class="checklist-item-main">
+        <strong>${item.sort_order}. ${escapeHtml(item.title)}</strong>
+        <span class="small">${item.status === 'done'
+          ? `已完成${item.done_by_name ? `・${escapeHtml(item.done_by_name)}` : ''}${item.done_at ? `・${formatDateTime(item.done_at)}` : ''}`
+          : item.status === 'skipped'
+            ? `已略過${item.done_by_name ? `・${escapeHtml(item.done_by_name)}` : ''}`
+            : '未完成'}</span>
+      </div>
+      <div class="row-actions">
+        ${item.status !== 'done' ? `<button type="button" data-checklist-done="${item.id}">完成</button>` : ''}
+        ${item.status === 'pending' ? `<button type="button" data-checklist-skip="${item.id}">略過</button>` : ''}
+        ${item.status !== 'pending' ? `<button type="button" data-checklist-undo="${item.id}">復原</button>` : ''}
+      </div>
+    </div>`).join('');
+  $('checklistNote').textContent =
+    `${checklist.work_date ?? ''}・完成 ${progress.done} 項、略過 ${progress.skipped} 項、未完成 ${progress.pending} 項。`;
+
+  const bind = (selector, status) => {
+    document.querySelectorAll(selector).forEach((button) => {
+      button.addEventListener('click', () =>
+        toggleChecklistItem(button.dataset.checklistDone
+          || button.dataset.checklistSkip || button.dataset.checklistUndo, status)
+          .catch((error) => setStatus(error.message, 'error')));
+    });
+  };
+  bind('[data-checklist-done]', 'done');
+  bind('[data-checklist-skip]', 'skipped');
+  bind('[data-checklist-undo]', 'pending');
+}
+
+async function toggleChecklistItem(itemId, status) {
+  if (state.demo) {
+    const checklist = state.checklists[state.checklistKind];
+    const item = checklist?.items.find((row) => row.id === itemId);
+    if (item) {
+      item.status = status;
+      item.done_by_name = status === 'pending' ? null : state.employee.display_name;
+      item.done_at = status === 'pending' ? null : new Date().toISOString();
+    }
+    renderAll();
+    setStatus('示範模式：檢查表已模擬更新，不會保存。', 'success');
+    return;
+  }
+  const { data, error } = await supabase.rpc('toggle_checklist_item', {
+    p_run_item_id: itemId, p_status: status,
+  });
+  if (error) throw error;
+  state.checklists[state.checklistKind] = data;
+  renderAll();
+}
+
+function renderTodayOverview() {
+  if (!['supervisor', 'admin'].includes(state.employee?.role)) return;
+  $('todayOverviewDate').textContent =
+    `${new Date().toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' })}・今日營運總覽`;
+
+  const progress = goalProgress();
+  $('todayGoalRate').textContent = progress ? `${progress.achievementRate}%` : '—';
+  $('todayGoalLine').textContent = progress
+    ? `累計 ${progress.total}／${progress.target} 支`
+    : '尚未啟用（migration 004）';
+
+  const attendanceRows = state.attendanceSummary?.employees ?? [];
+  const clocked = attendanceRows.filter((row) => row.open_today).length;
+  $('todayClocked').textContent = attendanceRows.length ? `${clocked} 人` : '—';
+  $('todayNotClocked').textContent = attendanceRows.length
+    ? `在職 ${attendanceRows.length} 人・尚未上班打卡 ${attendanceRows.length - clocked} 人`
+    : '尚無出勤彙總';
+
+  for (const [kind, progressId, nextId] of [
+    ['opening', 'todayOpeningProgress', 'todayOpeningNext'],
+    ['closing', 'todayClosingProgress', 'todayClosingNext'],
+  ]) {
+    const summary = checklistSummary(kind);
+    $(progressId).textContent = summary
+      ? `${summary.progress.handled}／${summary.progress.total}` : '—';
+    $(nextId).textContent = summary
+      ? (summary.progress.next ? `下一項：${summary.progress.next.title}` : '全部完成')
+      : '尚未啟用';
+  }
+
+  const tasks = [];
+  const unbound = state.identities.filter((identity) => !identity.employee_id).length;
+  if (state.employee.role === 'admin' && unbound > 0) {
+    tasks.push(`有 ${unbound} 個 LINE 身分待綁定（管理分頁下方綁定）`);
+  }
+  const missingOut = attendanceRows.reduce(
+    (sum, row) => sum + (Number(row.missing_out_count) || 0), 0);
+  if (missingOut > 0) tasks.push(`本月缺下班卡 ${missingOut} 次，請在出勤總覽修正`);
+  for (const [kind, label] of [['opening', '開店'], ['closing', '閉店']]) {
+    const summary = checklistSummary(kind);
+    if (summary && summary.progress.pending > 0) {
+      tasks.push(`${label}檢查表還有 ${summary.progress.pending} 項未完成（下一項：${summary.progress.next.title}）`);
+    }
+  }
+  if (state.monthlyGoal && state.monthlyGoal.today_count == null) {
+    tasks.push('今日雞量尚未上傳（閉店後在下方上傳）');
+  }
+  if (progress && progress.remainingToTrigger > 0) {
+    tasks.push(`距獎金啟動線還差 ${progress.remainingToTrigger} 支`);
+  }
+  $('todayTasks').innerHTML = tasks.length
+    ? tasks.map((task) => `<li>${escapeHtml(task)}</li>`).join('')
+    : '<li>目前沒有待處理事項。</li>';
+}
+
+function bindGoalChecklistEvents() {
+  $('checklistOpeningButton').addEventListener('click', () => {
+    state.checklistKind = 'opening'; renderChecklist();
+  });
+  $('checklistClosingButton').addEventListener('click', () => {
+    state.checklistKind = 'closing'; renderChecklist();
+  });
+  $('checklistResetButton').addEventListener('click', async () => {
+    try {
+      const label = state.checklistKind === 'opening' ? '開店' : '閉店';
+      if (!window.confirm(`確定重置今日${label}檢查表？完成紀錄會清除並依範本重建。`)) return;
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能重置檢查表。');
+      const { data, error } = await supabase.rpc('reset_checklist', {
+        p_kind: state.checklistKind,
+      });
+      if (error) throw error;
+      state.checklists[state.checklistKind] = data;
+      renderAll();
+      setStatus(`今日${label}檢查表已重置。`, 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+
+  $('saveChickenCountButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能上傳雞量。');
+      if (!$('chickenDate').value) throw new Error('請選日期。');
+      if ($('chickenDailyCount').value === '') throw new Error('請填當日雞量。');
+      const { data, error } = await supabase.rpc('set_daily_chicken_count', {
+        p_work_date: $('chickenDate').value,
+        p_chicken_count: Number($('chickenDailyCount').value),
+      });
+      if (error) throw error;
+      state.monthlyGoal = data;
+      renderAll();
+      setStatus('雞量已上傳，首頁月目標達成率已更新。', 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+  $('saveChickenTargetButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能調整月目標。');
+      const { data, error } = await supabase.rpc('update_monthly_chicken_target', {
+        p_target: Number($('chickenTarget').value),
+      });
+      if (error) throw error;
+      state.monthlyGoal = data;
+      renderAll();
+      setStatus('月目標已更新。', 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+}
+
 function bindEvents() {
   document.querySelectorAll('[data-tab]').forEach((button) => {
     button.addEventListener('click', () => switchTab(button.dataset.tab));
@@ -1132,10 +1422,12 @@ async function init() {
   $('bonusMonth').value = currentMonthValue();
   $('payrollMonth').value = currentMonthValue();
   $('adjustDate').value = new Date().toISOString().slice(0, 10);
+  $('chickenDate').value = new Date().toISOString().slice(0, 10);
   $('certDate').value = new Date().toISOString().slice(0, 10);
   $('certEffectiveMonth').value = currentMonthValue(1);
   bindEvents();
   bindExpansionEvents();
+  bindGoalChecklistEvents();
 
   if (!supabase) {
     initDemo();

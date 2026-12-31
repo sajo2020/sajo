@@ -39,6 +39,7 @@
       <nav class="tab-nav" aria-label="功能分頁">
         <button type="button" class="tab-button" data-tab="home" aria-label="歡迎首頁">首頁</button>
         <button type="button" class="tab-button" data-tab="clock" aria-label="上班打卡">打卡</button>
+        <button type="button" class="tab-button" data-tab="checklist" aria-label="開店閉店檢查表">開閉店</button>
         <button type="button" class="tab-button" data-tab="sop" aria-label="SOP">SOP</button>
         <button type="button" class="tab-button" data-tab="assess" aria-label="職能自評">自評</button>
         <button type="button" class="tab-button" data-tab="money" aria-label="獎金與薪資">獎金薪資</button>
@@ -79,6 +80,23 @@
           <button class="secondary-button" type="button" data-go-tab="sop">看各站 SOP</button>
           <button class="secondary-button" type="button" data-go-tab="assess">做職能自評</button>
         </div>
+      </section>
+
+      <section id="monthlyGoalCard" class="card goal-card">
+        <div class="section-head">
+          <div>
+            <h2>本月目標達成率</h2>
+            <p>閉店後主管上傳當日雞量，大家一起朝目標努力。</p>
+          </div>
+          <span id="monthlyGoalRate" class="badge">—</span>
+        </div>
+        <p id="monthlyGoalLine" class="goal-line">本月累計 — 支／目標 740 支</p>
+        <div class="progress-track" role="progressbar" aria-label="月目標進度"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="monthlyGoalBarWrap">
+          <div id="monthlyGoalBar" class="progress-fill"></div>
+        </div>
+        <div id="monthlyGoalMilestones" class="milestone-row"></div>
+        <p id="monthlyGoalDetail" class="small"></p>
       </section>
 
       <section class="summary-grid" aria-label="個人摘要">
@@ -122,6 +140,30 @@
         <h3>本月出勤</h3>
         <p id="attendanceSummaryLine" class="small"></p>
         <div id="myAttendanceTable" class="table-wrap"></div>
+      </section>
+      </div>
+
+      <div class="tab-panel" data-tab-panel="checklist">
+      <section id="checklistCard" class="card">
+        <div class="section-head">
+          <div>
+            <h2>開店／閉店檢查表</h2>
+            <p>照順序逐項完成；做完按「完成」，今天不需要做的按「略過」。</p>
+          </div>
+          <span id="checklistProgressBadge" class="badge neutral">0／0</span>
+        </div>
+        <div class="button-row checklist-kind-row" role="group" aria-label="開店或閉店">
+          <button id="checklistOpeningButton" class="secondary-button" type="button">開店</button>
+          <button id="checklistClosingButton" class="secondary-button" type="button">閉店</button>
+          <button id="checklistResetButton" class="ghost-button hidden" type="button">重置今日（主管）</button>
+        </div>
+        <p id="checklistNext" class="checklist-next">建議依序做：—</p>
+        <div class="progress-track" role="progressbar" aria-label="檢查表進度"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="checklistBarWrap">
+          <div id="checklistBar" class="progress-fill"></div>
+        </div>
+        <div id="checklistItems" class="checklist-items"></div>
+        <p id="checklistNote" class="small"></p>
       </section>
       </div>
 
@@ -211,6 +253,45 @@
       </div>
 
       <div class="tab-panel" data-tab-panel="admin">
+      <section id="todayOverviewCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>今天</h2>
+            <p id="todayOverviewDate">今日營運總覽</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <div class="today-grid">
+          <article class="stat-card"><span>月目標達成率</span><strong id="todayGoalRate">—</strong><small id="todayGoalLine">—</small></article>
+          <article class="stat-card"><span>今日已打卡</span><strong id="todayClocked">—</strong><small id="todayNotClocked">—</small></article>
+          <article class="stat-card"><span>開店檢查</span><strong id="todayOpeningProgress">—</strong><small id="todayOpeningNext">—</small></article>
+          <article class="stat-card"><span>閉店檢查</span><strong id="todayClosingProgress">—</strong><small id="todayClosingNext">—</small></article>
+        </div>
+        <h3>待處理事項</h3>
+        <ul id="todayTasks" class="today-tasks"></ul>
+      </section>
+
+      <section id="chickenCountCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>閉店上傳今日雞量</h2>
+            <p>上傳後全員首頁的月目標達成率會即時更新；同日重複上傳會覆寫。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <div class="form-grid">
+          <label class="field"><span>日期</span><input id="chickenDate" type="date"></label>
+          <label class="field"><span>當日雞量（支）</span><input id="chickenDailyCount" type="number" min="0" step="1"></label>
+          <label class="field"><span>月目標（支，管理員可改）</span><input id="chickenTarget" type="number" min="1" step="1"></label>
+        </div>
+        <div class="button-row">
+          <button id="saveChickenCountButton" class="primary-button" type="button">上傳雞量</button>
+          <button id="saveChickenTargetButton" class="secondary-button hidden" type="button">儲存月目標</button>
+        </div>
+        <h3>本月每日雞量</h3>
+        <div id="chickenDailyTable" class="table-wrap"></div>
+      </section>
+
       <section id="supervisorCard" class="card hidden">
         <div class="section-head">
           <div>

@@ -300,3 +300,53 @@ export function calculatePayroll({
     netPay,
   };
 }
+
+// ---------- 月目標達成率（每日雞量，與 migration 004 get_monthly_goal 一致） ----------
+// 達標目標預設 740；獎金啟動線 721（門檻 720 + 1）；進階 815、挑戰 840。
+// 預估獎金池沿用 bonusPool 公式（未乘品質係數，月底鎖定結算才乘）。
+export const MONTHLY_GOAL_DEFAULTS = {
+  target: 740,
+  triggerLine: 721,
+  advanced: 815,
+  challenge: 840,
+};
+
+export function monthlyGoalProgress({ total = 0, target, triggerLine } = {}) {
+  const goalTarget = Number(target) > 0 ? Number(target) : MONTHLY_GOAL_DEFAULTS.target;
+  const trigger = Number(triggerLine) > 0 ? Number(triggerLine) : MONTHLY_GOAL_DEFAULTS.triggerLine;
+  const current = Math.max(0, Number(total) || 0);
+  const milestones = [
+    { label: '獎金啟動', value: trigger },
+    { label: '達標', value: goalTarget },
+    { label: '進階', value: MONTHLY_GOAL_DEFAULTS.advanced },
+    { label: '挑戰', value: MONTHLY_GOAL_DEFAULTS.challenge },
+  ].map((milestone) => ({ ...milestone, reached: current >= milestone.value }));
+  return {
+    total: current,
+    target: goalTarget,
+    triggerLine: trigger,
+    achievementRate: Math.round((current * 1000) / goalTarget) / 10,
+    progressPercent: Math.min(100, Math.round((current * 1000) / goalTarget) / 10),
+    remainingToTrigger: Math.max(trigger - current, 0),
+    remainingToTarget: Math.max(goalTarget - current, 0),
+    estimatedPool: bonusPool(current, 1),
+    milestones,
+  };
+}
+
+// 開店/閉店檢查表進度：完成與略過都算已處理；next 為依序下一個未完成項。
+export function checklistProgress(items = []) {
+  const list = items ?? [];
+  const done = list.filter((item) => item.status === 'done').length;
+  const skipped = list.filter((item) => item.status === 'skipped').length;
+  const pendingItems = list.filter((item) => item.status !== 'done' && item.status !== 'skipped');
+  return {
+    total: list.length,
+    done,
+    skipped,
+    pending: pendingItems.length,
+    handled: done + skipped,
+    percent: list.length ? Math.round(((done + skipped) * 100) / list.length) : 0,
+    next: pendingItems[0] ?? null,
+  };
+}
