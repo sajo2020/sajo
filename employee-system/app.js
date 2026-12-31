@@ -37,14 +37,21 @@ const state = {
   formalLevels: {},
   assessmentStatus: 'draft',
   bonusContext: null,
+  members: [],
+  settings: null,
+  myAttendance: null,
+  attendanceSummary: null,
+  payroll: null,
+  myPayroll: null,
+  editingMemberId: null,
 };
 
 const demoEmployees = [
-  { id: 'demo-wu', display_name: '吳耿誌（示範）', role: 'admin', pool_type: 'management' },
-  { id: 'demo-wife', display_name: '老闆娘（示範）', role: 'supervisor', pool_type: 'management' },
-  { id: 'demo-meiyao', display_name: '美瑤（示範）', role: 'employee', pool_type: 'employee' },
-  { id: 'demo-miaoci', display_name: '妙慈（示範）', role: 'employee', pool_type: 'employee' },
-  { id: 'demo-agan', display_name: '阿甘（示範）', role: 'employee', pool_type: 'employee' },
+  { id: 'demo-wu', display_name: '吳耿誌（示範）', role: 'admin', pool_type: 'management', employment_type: 'full_time', hire_date: null, base_salary: null, hourly_wage: null, active: true, bound: true },
+  { id: 'demo-wife', display_name: '老闆娘（示範）', role: 'supervisor', pool_type: 'management', employment_type: 'full_time', hire_date: null, base_salary: 50000, hourly_wage: null, active: true, bound: false },
+  { id: 'demo-meiyao', display_name: '美瑤（示範）', role: 'employee', pool_type: 'employee', employment_type: 'full_time', hire_date: null, base_salary: null, hourly_wage: null, active: true, bound: false },
+  { id: 'demo-miaoci', display_name: '妙慈（示範）', role: 'employee', pool_type: 'employee', employment_type: 'full_time', hire_date: null, base_salary: null, hourly_wage: null, active: true, bound: false },
+  { id: 'demo-agan', display_name: '阿甘（示範）', role: 'employee', pool_type: 'employee', employment_type: 'full_time', hire_date: null, base_salary: null, hourly_wage: null, active: true, bound: false },
 ];
 
 function setStatus(message, type = '') {
@@ -246,14 +253,25 @@ function renderAll() {
     ? '示範模式：尚未接上 Supabase 與 LINE Login'
     : '已用 LINE 登錄並綁定員工資料';
   $('roleBadge').textContent = roleLabel(state.employee.role);
-  $('supervisorCard').classList.toggle('hidden', !['supervisor', 'admin'].includes(state.employee.role));
-  $('bonusAdminCard').classList.toggle('hidden', !['supervisor', 'admin'].includes(state.employee.role));
+  const isSupervisor = ['supervisor', 'admin'].includes(state.employee.role);
+  $('supervisorCard').classList.toggle('hidden', !isSupervisor);
+  $('bonusAdminCard').classList.toggle('hidden', !isSupervisor);
+  $('memberCard').classList.toggle('hidden', !isSupervisor);
+  $('attendanceAdminCard').classList.toggle('hidden', !isSupervisor);
+  $('payrollAdminCard').classList.toggle('hidden', !isSupervisor);
+  $('memberFormWrap').classList.toggle('hidden', state.employee.role !== 'admin');
+  $('settingsCard').classList.toggle('hidden', state.employee.role !== 'admin');
   $('adminCard').classList.toggle('hidden', state.employee.role !== 'admin');
   renderStations();
   renderSummary();
   renderBonus();
   renderEmployeeOptions();
   renderTeamTable();
+  renderMembers();
+  renderSettings();
+  renderClock();
+  renderAttendanceAdmin();
+  renderPayroll();
 }
 
 async function loadBonusContext() {
@@ -305,7 +323,7 @@ async function loadAppData() {
   if (['supervisor', 'admin'].includes(state.employee.role)) {
     const { data, error } = await supabase
       .from('employees')
-      .select('id,display_name,role,pool_type,auth_user_id,active')
+      .select('id,display_name,role,pool_type,auth_user_id,active,employment_type,hire_date,base_salary,hourly_wage')
       .order('display_name');
     if (error) throw error;
     state.employees = data ?? [];
@@ -323,6 +341,7 @@ async function loadAppData() {
   }
 
   await loadBonusContext();
+  await loadExpansionData();
   renderAll();
 }
 
@@ -337,7 +356,7 @@ async function handleSession(session) {
 
   const { data: employee, error } = await supabase
     .from('employees')
-    .select('id,display_name,role,pool_type,auth_user_id,active')
+    .select('id,display_name,role,pool_type,auth_user_id,active,employment_type,hire_date,base_salary,hourly_wage')
     .eq('auth_user_id', state.user.id)
     .maybeSingle();
   if (error) throw error;
@@ -360,6 +379,7 @@ async function handleSession(session) {
 function initDemo() {
   state.employee = demoEmployees[0];
   state.employees = demoEmployees;
+  state.members = demoEmployees;
   state.selfLevels = {
     chopping: 'l1', chicken_cooking: 'not_exposed', prep_sauce: 'not_exposed',
     rice: 'l1', noodles: 'l2', drinks: 'l2', cashier_pickup: 'l0', inventory: 'not_exposed',
@@ -552,6 +572,409 @@ async function handleLineCallback() {
   }
 }
 
+// ---------- 成員管理 / 打卡 / 計薪（migration 003） ----------
+const attendanceStatusLabel = (status) => ({
+  normal: '正常', late: '遲到', early_leave: '早退',
+  missing_out: '缺下班卡', adjusted: '主管修正',
+}[status] ?? status);
+const employmentLabel = (type) => (type === 'part_time' ? '兼職' : '正職');
+const formatDateTime = (value) => (value
+  ? new Date(value).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+  : '—');
+
+async function loadExpansionData() {
+  const month = monthDate($('payrollMonth').value || $('bonusMonth').value);
+  const { data: settings, error: settingsError } = await supabase.rpc('get_system_settings');
+  if (!settingsError) state.settings = settings;
+
+  const { data: attendance, error: attendanceError } = await supabase.rpc('get_my_attendance', { p_month: month });
+  if (!attendanceError) state.myAttendance = attendance;
+
+  const { data: myPayroll, error: payrollError } = await supabase.rpc('get_my_payroll', { p_month: month });
+  if (!payrollError) state.myPayroll = myPayroll;
+
+  if (['supervisor', 'admin'].includes(state.employee.role)) {
+    const { data: members, error: membersError } = await supabase.rpc('list_employees');
+    if (!membersError) state.members = members ?? [];
+    const { data: summary, error: summaryError } = await supabase.rpc('attendance_summary', { p_month: month });
+    if (!summaryError) state.attendanceSummary = summary;
+    const { data: payroll, error: listError } = await supabase.rpc('list_payroll', { p_month: month });
+    if (!listError) state.payroll = payroll;
+  }
+}
+
+function renderMembers() {
+  const members = state.members.length ? state.members : state.employees;
+  const isAdmin = state.employee?.role === 'admin';
+  $('memberTable').innerHTML = `
+    <table>
+      <thead><tr><th>姓名</th><th>角色</th><th>正職／兼職</th><th>到職日</th><th>LINE 綁定</th><th>狀態</th>${isAdmin ? '<th>操作</th>' : ''}</tr></thead>
+      <tbody>${members.map((member) => `
+        <tr>
+          <td>${escapeHtml(member.display_name)}</td>
+          <td>${roleLabel(member.role)}</td>
+          <td>${employmentLabel(member.employment_type)}</td>
+          <td>${escapeHtml(member.hire_date ?? '—')}</td>
+          <td>${(member.bound ?? member.auth_user_id) ? '已綁定' : '未綁定'}</td>
+          <td>${member.active === false ? '已停用' : '啟用中'}</td>
+          ${isAdmin ? `<td><div class="row-actions">
+            <button type="button" data-edit-member="${member.id}">編輯</button>
+            <button type="button" data-toggle-member="${member.id}" data-active="${member.active === false}">${member.active === false ? '啟用' : '停用'}</button>
+          </div></td>` : ''}
+        </tr>`).join('')}</tbody>
+    </table>`;
+
+  document.querySelectorAll('[data-edit-member]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const member = members.find((item) => item.id === button.dataset.editMember);
+      if (!member) return;
+      state.editingMemberId = member.id;
+      $('memberFormTitle').textContent = `編輯員工：${member.display_name}`;
+      $('memberName').value = member.display_name;
+      $('memberRole').value = member.role;
+      $('memberPool').value = member.pool_type;
+      $('memberEmployment').value = member.employment_type ?? 'full_time';
+      $('memberHireDate').value = member.hire_date ?? '';
+      $('memberBaseSalary').value = member.base_salary ?? '';
+      $('memberHourlyWage').value = member.hourly_wage ?? '';
+      $('memberSaveButton').textContent = '儲存編輯';
+      $('memberCancelEditButton').classList.remove('hidden');
+    });
+  });
+  document.querySelectorAll('[data-toggle-member]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        if (state.demo) throw new Error('示範模式：接上 Supabase 後才能停用或啟用員工。');
+        const { error } = await supabase.rpc('set_employee_active', {
+          p_employee_id: button.dataset.toggleMember,
+          p_active: button.dataset.active === 'true',
+        });
+        if (error) throw error;
+        await loadAppData();
+        setStatus('員工啟用狀態已更新。', 'success');
+      } catch (error) {
+        setStatus(error.message, 'error');
+      }
+    });
+  });
+
+  // 打卡修正的員工選單沿用成員名單。
+  $('adjustEmployee').innerHTML = members
+    .filter((member) => member.active !== false)
+    .map((member) => `<option value="${member.id}">${escapeHtml(member.display_name)}</option>`)
+    .join('');
+  renderAdjustRecords();
+}
+
+function renderAdjustRecords() {
+  const select = $('adjustRecord');
+  if (!select) return;
+  const employeeId = $('adjustEmployee').value;
+  const records = (state.myAttendance?.records ?? [])
+    .filter(() => employeeId === state.employee?.id);
+  select.innerHTML = '<option value="">新增補登</option>' + records.map((record) =>
+    `<option value="${record.id}">${escapeHtml(record.work_date)} ${formatDateTime(record.clock_in_at)}（${attendanceStatusLabel(record.status)}）</option>`
+  ).join('');
+}
+
+function renderSettings() {
+  if (!state.settings) return;
+  const settings = state.settings;
+  if (document.activeElement?.id?.startsWith('setting')) return;
+  $('settingLat').value = settings.store_lat ?? '';
+  $('settingLng').value = settings.store_lng ?? '';
+  $('settingRadius').value = settings.clock_radius_meters ?? 150;
+  $('settingStartTime').value = (settings.work_start_time ?? '07:30').slice(0, 5);
+  $('settingEndTime').value = (settings.work_end_time ?? '19:30').slice(0, 5);
+  $('settingGrace').value = settings.late_grace_minutes ?? 5;
+}
+
+function renderClock() {
+  const attendance = state.myAttendance;
+  const open = attendance?.open_record;
+  $('clockStateBadge').textContent = open
+    ? `已上班打卡 ${formatDateTime(open.clock_in_at)}`
+    : '尚未打卡';
+  $('clockInButton').disabled = Boolean(open);
+  $('clockOutButton').disabled = !open;
+  if (!attendance) {
+    $('attendanceSummaryLine').textContent = state.demo
+      ? '示範模式：打卡按鈕可操作介面，接上 Supabase 後才會記錄。'
+      : '';
+    $('myAttendanceTable').innerHTML = '';
+    return;
+  }
+  $('attendanceSummaryLine').textContent =
+    `本月總工時 ${attendance.total_hours ?? 0} 小時；遲到 ${attendance.late_count ?? 0} 次。`;
+  const records = attendance.records ?? [];
+  $('myAttendanceTable').innerHTML = records.length ? `
+    <table>
+      <thead><tr><th>日期</th><th>上班</th><th>下班</th><th>工時</th><th>狀態</th><th>距離</th></tr></thead>
+      <tbody>${records.map((record) => `
+        <tr>
+          <td>${escapeHtml(record.work_date)}</td>
+          <td>${formatDateTime(record.clock_in_at)}</td>
+          <td>${formatDateTime(record.clock_out_at)}</td>
+          <td>${record.hours ?? '—'}</td>
+          <td>${attendanceStatusLabel(record.status)}</td>
+          <td>${record.distance_meters == null ? '—' : `${Math.round(record.distance_meters)} m`}</td>
+        </tr>`).join('')}</tbody>
+    </table>` : '<p class="small">本月尚無打卡紀錄。</p>';
+}
+
+function renderAttendanceAdmin() {
+  const rows = state.attendanceSummary?.employees ?? [];
+  $('attendanceSummaryTable').innerHTML = rows.length ? `
+    <table>
+      <thead><tr><th>員工</th><th>出勤天數</th><th>總工時</th><th>遲到</th><th>早退</th><th>缺下班卡</th><th>今日狀態</th></tr></thead>
+      <tbody>${rows.map((row) => `
+        <tr>
+          <td>${escapeHtml(row.display_name)}（${employmentLabel(row.employment_type)}）</td>
+          <td>${row.work_days}</td>
+          <td>${row.total_hours}</td>
+          <td>${row.late_count}</td>
+          <td>${row.early_leave_count}</td>
+          <td>${row.missing_out_count}</td>
+          <td>${row.open_today ? '已上班未下班' : '—'}</td>
+        </tr>`).join('')}</tbody>
+    </table>` : '<p class="small">尚無出勤彙總（執行 migration 003 後顯示）。</p>';
+}
+
+function payrollItemRows(item) {
+  const rows = [
+    ['基本薪資', item.base_salary],
+    ['技能加給', item.skill_allowance],
+    ['年資加給', item.seniority_allowance],
+    ['值班加給', item.duty_allowance],
+    [`加班費（${item.overtime_hours ?? 0} 小時）`, item.overtime_pay],
+    [`兼職薪資（${item.part_time_hours ?? 0} 小時 × ${money(item.hourly_wage)}）`, item.part_time_pay],
+    ['獎金', item.bonus_amount],
+    ['其他加項', item.other_add],
+    ['應領合計', item.gross_pay],
+    ['勞保自付', -Number(item.labor_insurance || 0)],
+    ['健保自付', -Number(item.health_insurance || 0)],
+    ['勞退自提', -Number(item.pension_deduction || 0)],
+    ['其他扣項', -Number(item.other_deduct || 0)],
+    ['實領', item.net_pay],
+  ];
+  return rows.filter(([label, value]) => Number(value) !== 0 || ['應領合計', '實領'].includes(label));
+}
+
+function renderPayroll() {
+  // 員工自己的明細。
+  const mine = state.myPayroll;
+  $('myPayrollStatus').textContent = !mine?.item
+    ? '尚無資料'
+    : mine.status === 'locked' ? '已鎖定（正式）' : '草稿（核對中）';
+  $('myPayrollDetail').innerHTML = mine?.item ? `
+    <table><tbody>${payrollItemRows(mine.item).map(([label, value]) => `
+      <tr><td>${escapeHtml(label)}</td><td>${money(value)}</td></tr>`).join('')}
+    </tbody></table>
+    ${mine.item.note ? `<p class="small">備註：${escapeHtml(mine.item.note)}</p>` : ''}`
+    : '<p class="small">這個月份尚未產生薪資。</p>';
+
+  // 主管全員表。
+  const payroll = state.payroll;
+  const items = payroll?.items ?? [];
+  $('payrollAdminStatus').textContent = payroll?.run
+    ? `狀態：${payroll.run.status === 'locked' ? '已鎖定' : '草稿'}`
+    : '這個月份尚未產生薪資草稿。';
+  $('payrollTable').innerHTML = items.length ? `
+    <table>
+      <thead><tr><th>員工</th><th>類型</th><th>基本</th><th>技能</th><th>年資</th><th>加班</th><th>兼職</th><th>獎金</th><th>扣繳</th><th>實領</th></tr></thead>
+      <tbody>${items.map((item) => `
+        <tr>
+          <td>${escapeHtml(item.display_name)}</td>
+          <td>${employmentLabel(item.employment_type)}</td>
+          <td>${money(item.base_salary)}</td>
+          <td>${money(item.skill_allowance)}</td>
+          <td>${money(item.seniority_allowance)}</td>
+          <td>${money(item.overtime_pay)}</td>
+          <td>${money(item.part_time_pay)}</td>
+          <td>${money(item.bonus_amount)}</td>
+          <td>${money(Number(item.labor_insurance || 0) + Number(item.health_insurance || 0) + Number(item.pension_deduction || 0) + Number(item.other_deduct || 0))}</td>
+          <td><strong>${money(item.net_pay)}</strong></td>
+        </tr>`).join('')}</tbody>
+    </table>` : '';
+  $('payrollItemSelect').innerHTML = items.length
+    ? items.map((item) => `<option value="${item.id}">${escapeHtml(item.display_name)}（實領 ${money(item.net_pay)}）</option>`).join('')
+    : '<option value="">尚無薪資項目</option>';
+}
+
+function getCurrentPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('這支手機的瀏覽器不支援定位，請改用 Chrome 並允許位置權限。'));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => resolve(position.coords),
+      (error) => reject(new Error(
+        error.code === error.PERMISSION_DENIED
+          ? '定位權限被拒絕，請在瀏覽器設定允許位置後再打卡。'
+          : '取得 GPS 位置失敗，請確認定位已開啟後再試。'
+      )),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  });
+}
+
+async function handleClock(kind) {
+  if (state.demo) {
+    setStatus('示範模式：接上 Supabase 並設定店面座標後才能正式打卡。', 'success');
+    return;
+  }
+  $('clockResult').textContent = '正在取得 GPS 位置…';
+  const coords = await getCurrentPosition();
+  const { data, error } = await supabase.rpc(kind === 'in' ? 'clock_in' : 'clock_out', {
+    p_lat: coords.latitude,
+    p_lng: coords.longitude,
+  });
+  if (error) throw error;
+  $('clockResult').textContent = kind === 'in'
+    ? `上班打卡成功（距離店面約 ${data.distance_meters} 公尺，${attendanceStatusLabel(data.status)}）。`
+    : `下班打卡成功（距離店面約 ${data.distance_meters} 公尺，本次工時 ${data.hours} 小時，${attendanceStatusLabel(data.status)}）。`;
+  await loadAppData();
+  setStatus(kind === 'in' ? '上班打卡完成。' : '下班打卡完成。', 'success');
+}
+
+function bindExpansionEvents() {
+  $('clockInButton').addEventListener('click', () =>
+    handleClock('in').catch((error) => { $('clockResult').textContent = error.message; setStatus(error.message, 'error'); }));
+  $('clockOutButton').addEventListener('click', () =>
+    handleClock('out').catch((error) => { $('clockResult').textContent = error.message; setStatus(error.message, 'error'); }));
+
+  $('payrollMonth').addEventListener('change', async () => {
+    try {
+      if (!state.demo) await loadAppData();
+      renderAll();
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+
+  $('memberSaveButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能新增或編輯員工。');
+      const args = {
+        p_display_name: $('memberName').value.trim(),
+        p_role: $('memberRole').value,
+        p_pool_type: $('memberPool').value,
+        p_employment_type: $('memberEmployment').value,
+        p_hire_date: $('memberHireDate').value || null,
+        p_base_salary: $('memberBaseSalary').value === '' ? null : Number($('memberBaseSalary').value),
+        p_hourly_wage: $('memberHourlyWage').value === '' ? null : Number($('memberHourlyWage').value),
+      };
+      if (!args.p_display_name) throw new Error('請填姓名。');
+      const { error } = state.editingMemberId
+        ? await supabase.rpc('update_employee', { p_employee_id: state.editingMemberId, ...args })
+        : await supabase.rpc('create_employee', args);
+      if (error) throw error;
+      state.editingMemberId = null;
+      $('memberFormTitle').textContent = '新增員工';
+      $('memberSaveButton').textContent = '新增員工';
+      $('memberCancelEditButton').classList.add('hidden');
+      $('memberName').value = '';
+      await loadAppData();
+      setStatus('員工資料已儲存；新員工用 LINE 登錄後，請到下方綁定。', 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+  $('memberCancelEditButton').addEventListener('click', () => {
+    state.editingMemberId = null;
+    $('memberFormTitle').textContent = '新增員工';
+    $('memberSaveButton').textContent = '新增員工';
+    $('memberCancelEditButton').classList.add('hidden');
+  });
+
+  $('useCurrentLocationButton').addEventListener('click', async () => {
+    try {
+      const coords = await getCurrentPosition();
+      $('settingLat').value = coords.latitude.toFixed(7);
+      $('settingLng').value = coords.longitude.toFixed(7);
+      setStatus('已填入目前位置，確認無誤後按「儲存打卡設定」。', 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+  $('saveSettingsButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能儲存設定。');
+      const { error } = await supabase.rpc('update_system_settings', {
+        p_store_lat: $('settingLat').value === '' ? null : Number($('settingLat').value),
+        p_store_lng: $('settingLng').value === '' ? null : Number($('settingLng').value),
+        p_clock_radius_meters: Number($('settingRadius').value) || null,
+        p_work_start_time: $('settingStartTime').value || null,
+        p_work_end_time: $('settingEndTime').value || null,
+        p_late_grace_minutes: $('settingGrace').value === '' ? null : Number($('settingGrace').value),
+      });
+      if (error) throw error;
+      await loadAppData();
+      setStatus('打卡設定已儲存。', 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+
+  $('adjustEmployee').addEventListener('change', renderAdjustRecords);
+  $('adjustAttendanceButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能修正打卡。');
+      if (!$('adjustReason').value.trim()) throw new Error('修正原因必填。');
+      const toIso = (value) => (value ? new Date(value).toISOString() : null);
+      const { error } = await supabase.rpc('adjust_attendance', {
+        p_record_id: $('adjustRecord').value || null,
+        p_employee_id: $('adjustEmployee').value,
+        p_work_date: $('adjustDate').value,
+        p_clock_in_at: toIso($('adjustIn').value),
+        p_clock_out_at: toIso($('adjustOut').value),
+        p_reason: $('adjustReason').value.trim(),
+      });
+      if (error) throw error;
+      $('adjustReason').value = '';
+      await loadAppData();
+      setStatus('打卡修正已儲存，原始時間與原因已留紀錄。', 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+
+  $('generatePayrollButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能產生薪資。');
+      const { error } = await supabase.rpc('generate_payroll', {
+        p_month: monthDate($('payrollMonth').value),
+      });
+      if (error) throw error;
+      await loadAppData();
+      setStatus('薪資草稿已依打卡、技能加給、年資與獎金更新；請核對後調整勞健保再鎖定。', 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+  $('lockPayrollButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能鎖定薪資。');
+      if (!window.confirm(`確定鎖定 ${$('payrollMonth').value} 薪資？鎖定後不能再調整。`)) return;
+      const { error } = await supabase.rpc('lock_payroll', {
+        p_month: monthDate($('payrollMonth').value),
+      });
+      if (error) throw error;
+      await loadAppData();
+      setStatus('本月薪資已鎖定，員工可查看正式明細。', 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+  $('updatePayrollItemButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能調整薪資。');
+      if (!$('payrollItemSelect').value) throw new Error('尚無薪資項目，請先產生草稿。');
+      const num = (id) => ($(id).value === '' ? null : Number($(id).value));
+      const { error } = await supabase.rpc('update_payroll_item', {
+        p_item_id: $('payrollItemSelect').value,
+        p_labor_insurance: num('payLabor'),
+        p_health_insurance: num('payHealth'),
+        p_pension_deduction: num('payPension'),
+        p_other_add: num('payOtherAdd'),
+        p_other_deduct: num('payOtherDeduct'),
+        p_duty_allowance: num('payDuty'),
+        p_note: $('payNote').value || null,
+      });
+      if (error) throw error;
+      await loadAppData();
+      setStatus('薪資調整已儲存，實領已重算。', 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
+}
+
 function bindEvents() {
   $('lineLoginButton').addEventListener('click', () => {
     startLineLogin().catch((error) => setStatus(`LINE 登錄失敗：${error.message}`, 'error'));
@@ -630,9 +1053,12 @@ function bindEvents() {
 
 async function init() {
   $('bonusMonth').value = currentMonthValue();
+  $('payrollMonth').value = currentMonthValue();
+  $('adjustDate').value = new Date().toISOString().slice(0, 10);
   $('certDate').value = new Date().toISOString().slice(0, 10);
   $('certEffectiveMonth').value = currentMonthValue(1);
   bindEvents();
+  bindExpansionEvents();
 
   if (!supabase) {
     initDemo();

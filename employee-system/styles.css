@@ -140,3 +140,14 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
   .identity-card, .section-head { flex-direction: column; }
   .participant-row { grid-template-columns: 1fr; }
 }
+
+.clock-buttons { display: grid; grid-template-columns: 1fr 1fr; }
+.clock-button { min-height: 64px; font-size: 19px; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.row-actions button {
+  border: 1.5px solid var(--line); background: white; color: var(--brand);
+  border-radius: 999px; padding: 6px 12px; font-weight: 800; min-height: 38px;
+}
+@media (max-width: 760px) {
+  .clock-buttons { grid-template-columns: 1fr; }
+}

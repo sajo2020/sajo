@@ -123,6 +123,37 @@
         <p id="lockedBonusText" class="small"></p>
       </section>
 
+
+      <section id="clockCard" class="card">
+        <div class="section-head">
+          <div>
+            <h2>上下班打卡</h2>
+            <p>需在店內範圍打卡；系統會用手機 GPS 驗證距離。</p>
+          </div>
+          <span id="clockStateBadge" class="badge neutral">尚未打卡</span>
+        </div>
+        <div class="button-row clock-buttons">
+          <button id="clockInButton" class="primary-button clock-button" type="button">上班打卡</button>
+          <button id="clockOutButton" class="secondary-button clock-button" type="button">下班打卡</button>
+        </div>
+        <p id="clockResult" class="small"></p>
+        <h3>本月出勤</h3>
+        <p id="attendanceSummaryLine" class="small"></p>
+        <div id="myAttendanceTable" class="table-wrap"></div>
+      </section>
+
+      <section id="myPayrollCard" class="card">
+        <div class="section-head">
+          <div>
+            <h2>我的薪資明細</h2>
+            <p>草稿僅供核對，鎖定後才是正式薪資。</p>
+          </div>
+          <span id="myPayrollStatus" class="badge neutral">尚無資料</span>
+        </div>
+        <label class="field"><span>月份</span><input id="payrollMonth" type="month"></label>
+        <div id="myPayrollDetail" class="table-wrap"></div>
+      </section>
+
       <section id="supervisorCard" class="card hidden">
         <div class="section-head">
           <div>
@@ -164,6 +195,119 @@
           <label class="field"><span>綁定到員工</span><select id="bindEmployee"></select></label>
         </div>
         <button id="bindButton" class="primary-button" type="button">完成綁定</button>
+      </section>
+
+
+      <section id="memberCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>成員管理</h2>
+            <p>新進員工先在這裡建立資料，員工用 LINE 登錄後再到下方綁定。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <div id="memberTable" class="table-wrap"></div>
+        <div id="memberFormWrap" class="hidden">
+          <h3 id="memberFormTitle">新增員工</h3>
+          <div class="form-grid">
+            <label class="field"><span>姓名</span><input id="memberName" type="text"></label>
+            <label class="field"><span>角色</span>
+              <select id="memberRole">
+                <option value="employee">員工</option>
+                <option value="supervisor">主管</option>
+                <option value="admin">管理員</option>
+              </select></label>
+            <label class="field"><span>獎金池</span>
+              <select id="memberPool">
+                <option value="employee">員工池</option>
+                <option value="management">管理池</option>
+                <option value="none">不參加</option>
+              </select></label>
+            <label class="field"><span>正職／兼職</span>
+              <select id="memberEmployment">
+                <option value="full_time">正職</option>
+                <option value="part_time">兼職</option>
+              </select></label>
+            <label class="field"><span>到職日</span><input id="memberHireDate" type="date"></label>
+            <label class="field"><span>基本月薪（正職，空白用系統預設）</span><input id="memberBaseSalary" type="number" min="0" step="1"></label>
+            <label class="field"><span>時薪（兼職）</span><input id="memberHourlyWage" type="number" min="0" step="1"></label>
+          </div>
+          <div class="button-row">
+            <button id="memberSaveButton" class="primary-button" type="button">新增員工</button>
+            <button id="memberCancelEditButton" class="ghost-button hidden" type="button">取消編輯</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="settingsCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>打卡設定</h2>
+            <p>站在店內按「用目前位置設為店面座標」，再確認半徑與上班時間。</p>
+          </div>
+          <span class="badge">管理員</span>
+        </div>
+        <div class="form-grid">
+          <label class="field"><span>店面緯度</span><input id="settingLat" type="number" step="0.0000001"></label>
+          <label class="field"><span>店面經度</span><input id="settingLng" type="number" step="0.0000001"></label>
+          <label class="field"><span>允許半徑（公尺）</span><input id="settingRadius" type="number" min="10" step="10"></label>
+          <label class="field"><span>上班時間</span><input id="settingStartTime" type="time"></label>
+          <label class="field"><span>下班時間</span><input id="settingEndTime" type="time"></label>
+          <label class="field"><span>遲到寬限（分鐘）</span><input id="settingGrace" type="number" min="0" step="1"></label>
+        </div>
+        <div class="button-row">
+          <button id="useCurrentLocationButton" class="secondary-button" type="button">用目前位置設為店面座標</button>
+          <button id="saveSettingsButton" class="primary-button" type="button">儲存打卡設定</button>
+        </div>
+      </section>
+
+      <section id="attendanceAdminCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>主管：出勤總覽與修正</h2>
+            <p>補登或修正打卡必須填原因，原始時間會保留並留紀錄。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <div id="attendanceSummaryTable" class="table-wrap"></div>
+        <h3>補登／修正打卡</h3>
+        <div class="form-grid">
+          <label class="field"><span>員工</span><select id="adjustEmployee"></select></label>
+          <label class="field"><span>紀錄（補登選「新增補登」）</span><select id="adjustRecord"></select></label>
+          <label class="field"><span>日期</span><input id="adjustDate" type="date"></label>
+          <label class="field"><span>上班時間</span><input id="adjustIn" type="datetime-local"></label>
+          <label class="field"><span>下班時間</span><input id="adjustOut" type="datetime-local"></label>
+          <label class="field"><span>修正原因（必填）</span><input id="adjustReason" type="text" placeholder="例如：忘記打卡，依排班補登"></label>
+        </div>
+        <button id="adjustAttendanceButton" class="primary-button" type="button">儲存修正</button>
+      </section>
+
+      <section id="payrollAdminCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>主管：每月計薪</h2>
+            <p>依打卡工時、正式技能加給、年資與鎖定獎金產生草稿；勞健保等手動欄位調整後再鎖定。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <div class="button-row">
+          <button id="generatePayrollButton" class="secondary-button" type="button">產生／更新本月薪資草稿</button>
+          <button id="lockPayrollButton" class="danger-button" type="button">鎖定本月薪資</button>
+        </div>
+        <p id="payrollAdminStatus" class="small"></p>
+        <div id="payrollTable" class="table-wrap"></div>
+        <h3>調整單項（勞保／健保／勞退／其他）</h3>
+        <div class="form-grid">
+          <label class="field"><span>員工薪資項目</span><select id="payrollItemSelect"></select></label>
+          <label class="field"><span>勞保自付</span><input id="payLabor" type="number" min="0" step="1"></label>
+          <label class="field"><span>健保自付</span><input id="payHealth" type="number" min="0" step="1"></label>
+          <label class="field"><span>勞退自提</span><input id="payPension" type="number" min="0" step="1"></label>
+          <label class="field"><span>值班加給</span><input id="payDuty" type="number" min="0" step="1"></label>
+          <label class="field"><span>其他加項</span><input id="payOtherAdd" type="number" step="1"></label>
+          <label class="field"><span>其他扣項</span><input id="payOtherDeduct" type="number" step="1"></label>
+          <label class="field"><span>備註</span><input id="payNote" type="text"></label>
+        </div>
+        <button id="updatePayrollItemButton" class="primary-button" type="button">儲存調整</button>
       </section>
 
       <section id="bonusAdminCard" class="card hidden">

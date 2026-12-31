@@ -189,3 +189,114 @@ export function calculateManagementBonus({ pool, dutyDays }) {
     rows: rows.map((person, index) => ({ ...person, share: shares[index], amount: amounts[index] })),
   };
 }
+
+// ---------- 打卡距離（與 SQL haversine_meters 一致） ----------
+export function haversineMeters(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (Number(deg) * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.sqrt(a));
+}
+
+// ---------- 計薪 ----------
+// 參數預設值與 system_settings 一致；正式計算以資料庫設定為準，
+// 前端試算可傳入 settings 覆寫，不要在其他地方再寫死倍率。
+export const PAYROLL_DEFAULTS = {
+  baseSalary: 31000,
+  dutyManagerAllowance: 2500,
+  seniorityPerYear: 400,
+  seniorityCap: 2000,
+  overtimeWeekdayFirstRate: 1.34,
+  overtimeWeekdayAfterRate: 1.67,
+  overtimeRestFirstRate: 1.34,
+  overtimeRestAfterRate: 1.67,
+};
+
+export function seniorityAllowance(hireDate, asOf = new Date(), settings = {}) {
+  if (!hireDate) return 0;
+  const perYear = settings.seniorityPerYear ?? PAYROLL_DEFAULTS.seniorityPerYear;
+  const cap = settings.seniorityCap ?? PAYROLL_DEFAULTS.seniorityCap;
+  const hire = new Date(`${hireDate}T00:00:00`);
+  const end = asOf instanceof Date ? asOf : new Date(asOf);
+  let years = end.getFullYear() - hire.getFullYear();
+  const anniversary = new Date(hire);
+  anniversary.setFullYear(hire.getFullYear() + years);
+  if (anniversary > end) years -= 1;
+  if (years < 1) return 0;
+  return Math.min(years * perYear, cap);
+}
+
+// 加班費：時薪基礎 = 月薪 / 30 / 8；平日與休息日各前 2 小時、之後分段倍率。
+export function overtimePay({ monthlyWage, weekdayOtHours = 0, restHours = 0, settings = {} }) {
+  const hourly = (Number(monthlyWage) || 0) / 30 / 8;
+  const weekday = Math.max(0, Number(weekdayOtHours) || 0);
+  const rest = Math.max(0, Number(restHours) || 0);
+  const rate = (key) => settings[key] ?? PAYROLL_DEFAULTS[key];
+  const weighted =
+    Math.min(weekday, 2) * rate('overtimeWeekdayFirstRate') +
+    Math.max(weekday - 2, 0) * rate('overtimeWeekdayAfterRate') +
+    Math.min(rest, 2) * rate('overtimeRestFirstRate') +
+    Math.max(rest - 2, 0) * rate('overtimeRestAfterRate');
+  return Math.round(hourly * weighted);
+}
+
+export function partTimePay({ hours, hourlyWage }) {
+  return Math.round(Math.max(0, Number(hours) || 0) * (Number(hourlyWage) || 0));
+}
+
+// 單人月薪組成試算（與 generate_payroll RPC 相同口徑）。
+export function calculatePayroll({
+  employmentType = 'full_time',
+  baseSalary,
+  skillAllowance = 0,
+  hireDate = null,
+  asOf = new Date(),
+  dutyAllowance = 0,
+  weekdayOtHours = 0,
+  restHours = 0,
+  partTimeHours = 0,
+  hourlyWage = 0,
+  bonusAmount = 0,
+  laborInsurance = 0,
+  healthInsurance = 0,
+  pensionDeduction = 0,
+  otherAdd = 0,
+  otherDeduct = 0,
+  settings = {},
+}) {
+  const isFullTime = employmentType === 'full_time';
+  const base = isFullTime
+    ? Number(baseSalary ?? settings.baseSalary ?? PAYROLL_DEFAULTS.baseSalary) || 0
+    : 0;
+  const skill = isFullTime ? Number(skillAllowance) || 0 : 0;
+  const seniority = isFullTime ? seniorityAllowance(hireDate, asOf, settings) : 0;
+  const duty = Number(dutyAllowance) || 0;
+  const overtime = isFullTime
+    ? overtimePay({ monthlyWage: base + skill + seniority, weekdayOtHours, restHours, settings })
+    : 0;
+  const partTime = isFullTime ? 0 : partTimePay({ hours: partTimeHours, hourlyWage });
+  const bonus = Number(bonusAmount) || 0;
+  const grossPay = base + skill + seniority + duty + overtime + partTime + bonus + (Number(otherAdd) || 0);
+  const netPay =
+    grossPay -
+    (Number(laborInsurance) || 0) -
+    (Number(healthInsurance) || 0) -
+    (Number(pensionDeduction) || 0) -
+    (Number(otherDeduct) || 0);
+  return {
+    baseSalary: base,
+    skillAllowance: skill,
+    seniorityAllowance: seniority,
+    dutyAllowance: duty,
+    overtimeHours: Math.round(((Number(weekdayOtHours) || 0) + (Number(restHours) || 0)) * 100) / 100,
+    overtimePay: overtime,
+    partTimeHours: isFullTime ? 0 : Number(partTimeHours) || 0,
+    partTimePay: partTime,
+    bonusAmount: bonus,
+    grossPay,
+    netPay,
+  };
+}
