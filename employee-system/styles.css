@@ -343,3 +343,17 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
 .admin-subnav button { flex: 0 0 auto; border: 1px solid #d8c9ae; background: #fffdf8; color: #5b4632; border-radius: 999px; padding: 8px 16px; font-size: 15px; cursor: pointer; }
 .admin-subnav button.active { background: #8c2f2f; border-color: #8c2f2f; color: #fff8ec; font-weight: 700; }
 .admin-group-hidden { display: none !important; }
+
+.tab-button { position: relative; }
+.tab-badge {
+  position: absolute; top: 2px; right: 6px; min-width: 18px; height: 18px;
+  padding: 0 5px; border-radius: 999px; background: #c62828; color: #fff;
+  font-size: 11px; font-weight: 900; line-height: 18px; text-align: center;
+}
+.reminder-card { border-top: 4px solid #c62828; }
+.reminder-group { margin-top: 12px; }
+.reminder-group h3 { margin: 0 0 6px; }
+.reminder-group ul { margin: 0 0 8px; padding-left: 20px; line-height: 1.7; }
+.submitted-assessment { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-top: 12px; }
+.submitted-assessment h3 { margin: 0 0 4px; }
+.submitted-assessment ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.7; }

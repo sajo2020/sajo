@@ -45,7 +45,7 @@
         <button type="button" class="tab-button" data-tab="sop" aria-label="SOP">SOP</button>
         <button type="button" class="tab-button" data-tab="assess" aria-label="職能自評">自評</button>
         <button type="button" class="tab-button" data-tab="money" aria-label="獎金與薪資">獎金薪資</button>
-        <button type="button" class="tab-button hidden" id="adminTabButton" data-tab="admin" aria-label="管理">管理</button>
+        <button type="button" class="tab-button hidden" id="adminTabButton" data-tab="admin" aria-label="管理">管理<span id="adminTabBadge" class="tab-badge hidden">0</span></button>
       </nav>
 
       <div class="tab-panel" data-tab-panel="home">
@@ -98,6 +98,17 @@
         <div class="button-row">
           <button class="secondary-button" type="button" data-go-tab="sop">對照 SOP 位階要求</button>
         </div>
+      </section>
+
+      <section id="adminReminderCard" class="card reminder-card hidden">
+        <div class="section-head">
+          <div>
+            <h2>管理提醒</h2>
+            <p>有員工送件待處理，點「前往處理」直接跳到對應管理頁。</p>
+          </div>
+          <span id="adminReminderBadge" class="badge">0 件</span>
+        </div>
+        <div id="adminReminderList"></div>
       </section>
 
       <section id="monthlyGoalCard" class="card goal-card">
@@ -435,6 +446,17 @@
         <div id="teamTable" class="table-wrap"></div>
       </section>
 
+
+      <section id="submittedAssessmentsCard" class="card hidden" data-admin-group="certify">
+        <div class="section-head">
+          <div>
+            <h2>員工自評送件</h2>
+            <p>員工已送出的職能自評；自評不代表正式評分，請依尖峰實作評鑑在上方「主管核定」核定正式等級。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <div id="submittedAssessmentsList"></div>
+      </section>
 
       <section id="contentAdminCard" class="card hidden" data-admin-group="certify">
         <div class="section-head">

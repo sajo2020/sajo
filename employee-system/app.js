@@ -61,6 +61,8 @@ const state = {
   storeClosures: null,
   sopContents: [],
   checklistTemplate: null,
+  adminReminders: null,
+  submittedAssessments: [],
 };
 
 const demoEmployees = [
@@ -538,6 +540,53 @@ function bindContentAdminEvents() {
     saveSopContent().catch((error) => setStatus(error.message, 'error')));
 }
 
+function goAdminGroup(group) {
+  state.adminGroup = group;
+  switchTab('admin');
+}
+
+function renderAdminReminders() {
+  const isSupervisor = ['supervisor', 'admin'].includes(state.employee?.role);
+  const reminders = state.adminReminders;
+  const total = isSupervisor ? (reminders?.total ?? 0) : 0;
+  const badge = $('adminTabBadge');
+  badge.textContent = String(total);
+  badge.classList.toggle('hidden', total <= 0);
+  const card = $('adminReminderCard');
+  card.classList.toggle('hidden', !isSupervisor || total <= 0);
+  if (!isSupervisor || total <= 0) { $('adminReminderList').innerHTML = ''; return; }
+  $('adminReminderBadge').textContent = `${total} 件待處理`;
+  const group = (title, items, groupName) => items.length ? `
+    <div class="reminder-group">
+      <h3>${title}（${items.length}）</h3>
+      <ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul>
+      <button type="button" class="secondary-button" data-reminder-go="${groupName}">前往處理</button>
+    </div>` : '';
+  $('adminReminderList').innerHTML =
+    group('待審請假', (reminders.pending_leaves ?? []).map((leave) =>
+      `${escapeHtml(leave.employee_name)}｜${escapeHtml(leave.leave_date)} ${leaveTypeLabel(leave.leave_type)}`), 'attendance')
+    + group('已送出自評', (reminders.submitted_assessments ?? []).map((item) =>
+      `${escapeHtml(item.employee_name)}｜${formatDateTime(item.submitted_at)} 送出`), 'certify')
+    + group('待綁定 LINE', (reminders.unbound_identities ?? []).map((item) =>
+      `${escapeHtml(item.display_name ?? '（無顯示名稱）')}｜${formatDateTime(item.created_at)} 首次登錄`), 'people');
+  document.querySelectorAll('[data-reminder-go]').forEach((button) => {
+    button.addEventListener('click', () => goAdminGroup(button.dataset.reminderGo));
+  });
+}
+
+function renderSubmittedAssessments() {
+  const list = state.submittedAssessments ?? [];
+  $('submittedAssessmentsList').innerHTML = list.length ? list.map((item) => `
+    <article class="submitted-assessment">
+      <h3>${escapeHtml(item.employee_name)}</h3>
+      <p class="small">送出時間：${formatDateTime(item.submitted_at)}${item.note ? `｜備註：${escapeHtml(item.note)}` : ''}</p>
+      <ul>${STATIONS.map((station) =>
+        `<li>${escapeHtml(station.name)}：${escapeHtml(levelName(item.items?.[station.code] ?? 'not_exposed'))}</li>`).join('')}
+      </ul>
+    </article>`).join('')
+    : '<p class="small">目前沒有員工送出自評。員工在「自評」分頁送出後，會出現在這裡並在首頁提醒。</p>';
+}
+
 function renderAll() {
   if (!state.employee) return;
   $('employeeName').textContent = state.employee.display_name;
@@ -562,6 +611,7 @@ function renderAll() {
   $('closureSettingsCard').classList.toggle('hidden', !isSupervisor);
   $('loginActivityCard').classList.toggle('hidden', !isSupervisor);
   $('contentAdminCard').classList.toggle('hidden', !isSupervisor);
+  $('submittedAssessmentsCard').classList.toggle('hidden', !isSupervisor);
   $('saveChickenTargetButton').classList.toggle('hidden', state.employee.role !== 'admin');
   $('checklistResetButton').classList.toggle('hidden', !isSupervisor);
   if (state.activeTab === 'admin' && !isSupervisor) state.activeTab = 'home';
@@ -586,6 +636,8 @@ function renderAll() {
   renderAppraisal();
   renderChecklist();
   renderContentAdmin();
+  renderAdminReminders();
+  renderSubmittedAssessments();
   renderTodayOverview();
   applyTab();
 }
@@ -783,6 +835,17 @@ function initDemo() {
     opening: state.checklists.opening.items.map((item) => item.title),
     closing: state.checklists.closing.items.map((item) => item.title),
   };
+  state.submittedAssessments = [{
+    employee_id: 'demo-wife', employee_name: '老闆娘（示範）',
+    submitted_at: new Date().toISOString(), note: '示範備註',
+    items: { chopping: 'l1', chicken_cooking: 'not_exposed', prep_sauce: 'not_exposed', rice: 'l1', noodles: 'l2', drinks: 'l2', cashier_pickup: 'l2', inventory: 'l1' },
+  }];
+  state.adminReminders = {
+    pending_leaves: [{ id: 'demo-leave', employee_name: '美瑤（示範）', leave_date: new Date().toISOString().slice(0, 10), leave_type: 'personal', created_at: new Date().toISOString() }],
+    submitted_assessments: [{ employee_id: 'demo-wife', employee_name: '老闆娘（示範）', submitted_at: new Date().toISOString() }],
+    unbound_identities: [{ display_name: '新員工（示範）', created_at: new Date().toISOString() }],
+    total: 3,
+  };
   state.activeTab = 'home';
   showOnly('app');
   loadBonusContext().then(renderAll);
@@ -797,7 +860,7 @@ async function saveAssessment(submit) {
     return;
   }
   const { error } = await supabase.rpc('submit_self_assessment', {
-    p_items: state.selfLevels,
+    p_items: Object.fromEntries(STATIONS.map((station) => [station.code, state.selfLevels[station.code] ?? 'not_exposed'])),
     p_note: $('assessmentNote').value || null,
     p_submit: submit,
   });
@@ -1042,6 +1105,11 @@ async function loadExpansionData() {
     if (!storeClosuresError) state.storeClosures = storeClosures;
     const { data: checklistTemplate, error: templateError } = await supabase.rpc('get_checklist_template');
     if (!templateError) state.checklistTemplate = checklistTemplate;
+    // 管理提醒與自評送件（migration 016）：未執行時失敗吞掉。
+    const { data: reminders, error: remindersError } = await supabase.rpc('get_admin_reminders');
+    if (!remindersError) state.adminReminders = reminders;
+    const { data: submitted, error: submittedError } = await supabase.rpc('list_submitted_self_assessments');
+    if (!submittedError) state.submittedAssessments = submitted ?? [];
   }
 }
 
