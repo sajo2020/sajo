@@ -50,6 +50,7 @@ const state = {
   monthlyGoal: null,
   checklists: { opening: null, closing: null },
   checklistKind: 'opening',
+  dailyReports: null,
 };
 
 const demoEmployees = [
@@ -330,6 +331,7 @@ function renderAll() {
   $('adminTabButton').classList.toggle('hidden', !isSupervisor);
   $('todayOverviewCard').classList.toggle('hidden', !isSupervisor);
   $('chickenCountCard').classList.toggle('hidden', !isSupervisor);
+  $('dailyReportCard').classList.toggle('hidden', !isSupervisor);
   $('saveChickenTargetButton').classList.toggle('hidden', state.employee.role !== 'admin');
   $('checklistResetButton').classList.toggle('hidden', !isSupervisor);
   if (state.activeTab === 'admin' && !isSupervisor) state.activeTab = 'home';
@@ -345,6 +347,7 @@ function renderAll() {
   renderPayroll();
   renderSop();
   renderMonthlyGoal();
+  renderDailyReports();
   renderChecklist();
   renderTodayOverview();
   applyTab();
@@ -486,6 +489,11 @@ function initDemo() {
   state.checklists = {
     opening: demoChecklist('opening', ['擦檯面與工作區清潔', '檢查瓦斯與設備', '煮雞備雞', '煮飯', '備料與醬料檢查', '飲料基底準備', '收銀／POS 開機與找零', '線上接單開啟']),
     closing: demoChecklist('closing', ['結清與對帳', '食材保存與標示日期', '設備清潔', '瓦斯關閉確認', '垃圾與回收', '盤點並上傳今日雞量', '線上接單關閉', '門窗水電確認']),
+  };
+  state.dailyReports = {
+    today: new Date().toISOString().slice(0, 10), today_submitted: false,
+    month_revenue: 512340, month_expense: 186500, month_reported_days: 16,
+    reports: [{ work_date: new Date().toISOString().slice(0, 10), revenue: 34210, expense: 11200, chicken_count: 34, manager_log: '示範日誌', submitted_by_name: '吳耿誌（示範）' }],
   };
   state.activeTab = 'home';
   showOnly('app');
@@ -710,6 +718,8 @@ async function loadExpansionData() {
     if (!summaryError) state.attendanceSummary = summary;
     const { data: payroll, error: listError } = await supabase.rpc('list_payroll', { p_month: month });
     if (!listError) state.payroll = payroll;
+    const { data: reports, error: reportError } = await supabase.rpc('list_daily_reports');
+    if (!reportError) state.dailyReports = reports;
   }
 }
 
@@ -1272,6 +1282,9 @@ function renderTodayOverview() {
       tasks.push(`${label}檢查表還有 ${summary.progress.pending} 項未完成（下一項：${summary.progress.next.title}）`);
     }
   }
+  if (state.dailyReports && !state.dailyReports.today_submitted) {
+    tasks.push('今日業績尚未回報（管理分頁上方「每日業績回報」）');
+  }
   if (state.monthlyGoal && state.monthlyGoal.today_count == null) {
     tasks.push('今日雞量尚未上傳（閉店後在下方上傳）');
   }
@@ -1281,6 +1294,50 @@ function renderTodayOverview() {
   $('todayTasks').innerHTML = tasks.length
     ? tasks.map((task) => `<li>${escapeHtml(task)}</li>`).join('')
     : '<li>目前沒有待處理事項。</li>';
+}
+
+
+function renderDailyReports() {
+  if (!['supervisor', 'admin'].includes(state.employee?.role)) return;
+  const data = state.dailyReports;
+  if (!data) {
+    $('dailyReportStatus').textContent = '尚未啟用：執行 migration 005 後即可回報每日業績。';
+    $('dailyReportMonthSummary').textContent = '';
+    $('dailyReportTable').innerHTML = '';
+    return;
+  }
+  $('dailyReportStatus').textContent = data.today_submitted
+    ? '今日業績已回報；需要修正時改完再送出一次即可覆寫。'
+    : '今日業績尚未回報，打烊後請填寫送出。';
+  $('dailyReportMonthSummary').textContent =
+    `本月已回報 ${data.month_reported_days ?? 0} 天・營業額合計 ${money(data.month_revenue)}・支出合計 ${money(data.month_expense)}`;
+  const reports = data.reports ?? [];
+  $('dailyReportTable').innerHTML = reports.length ? `
+    <table>
+      <thead><tr><th>日期</th><th>營業額</th><th>支出</th><th>雞量</th><th>回報人</th><th>主管日誌</th><th></th></tr></thead>
+      <tbody>${reports.map((report) => `
+        <tr>
+          <td>${escapeHtml(report.work_date)}</td>
+          <td>${money(report.revenue)}</td>
+          <td>${money(report.expense)}</td>
+          <td>${report.chicken_count ?? '—'}</td>
+          <td>${escapeHtml(report.submitted_by_name ?? '—')}</td>
+          <td>${escapeHtml(report.manager_log ?? '')}</td>
+          <td><button type="button" data-edit-report="${escapeHtml(report.work_date)}">編輯</button></td>
+        </tr>`).join('')}</tbody>
+    </table>` : '<p class="small">最近 31 天尚無回報。</p>';
+  document.querySelectorAll('[data-edit-report]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const report = reports.find((item) => item.work_date === button.dataset.editReport);
+      if (!report) return;
+      $('dailyReportDate').value = report.work_date;
+      $('dailyReportRevenue').value = report.revenue ?? '';
+      $('dailyReportExpense').value = report.expense ?? '';
+      $('dailyReportChicken').value = report.chicken_count ?? '';
+      $('dailyReportLog').value = report.manager_log ?? '';
+      $('dailyReportCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
 }
 
 function bindGoalChecklistEvents() {
@@ -1305,6 +1362,31 @@ function bindGoalChecklistEvents() {
     } catch (error) { setStatus(error.message, 'error'); }
   });
 
+  $('submitDailyReportButton').addEventListener('click', async () => {
+    try {
+      if (state.demo) throw new Error('示範模式：接上 Supabase 後才能回報業績。');
+      if (!$('dailyReportDate').value) throw new Error('請選日期。');
+      if ($('dailyReportRevenue').value === '') throw new Error('請填營業額。');
+      const chicken = $('dailyReportChicken').value;
+      const { data, error } = await supabase.rpc('submit_daily_report', {
+        p_work_date: $('dailyReportDate').value,
+        p_revenue: Number($('dailyReportRevenue').value),
+        p_expense: $('dailyReportExpense').value === '' ? 0 : Number($('dailyReportExpense').value),
+        p_chicken_count: chicken === '' ? null : Number(chicken),
+        p_manager_log: $('dailyReportLog').value.trim() || null,
+      });
+      if (error) throw error;
+      state.dailyReports = data;
+      if (chicken !== '') {
+        const { data: goal, error: goalError } = await supabase.rpc('get_monthly_goal', {
+          p_month: monthDate($('bonusMonth').value),
+        });
+        if (!goalError) state.monthlyGoal = goal;
+      }
+      renderAll();
+      setStatus('每日業績回報已送出。', 'success');
+    } catch (error) { setStatus(error.message, 'error'); }
+  });
   $('saveChickenCountButton').addEventListener('click', async () => {
     try {
       if (state.demo) throw new Error('示範模式：接上 Supabase 後才能上傳雞量。');
@@ -1423,6 +1505,7 @@ async function init() {
   $('payrollMonth').value = currentMonthValue();
   $('adjustDate').value = new Date().toISOString().slice(0, 10);
   $('chickenDate').value = new Date().toISOString().slice(0, 10);
+  $('dailyReportDate').value = new Date().toISOString().slice(0, 10);
   $('certDate').value = new Date().toISOString().slice(0, 10);
   $('certEffectiveMonth').value = currentMonthValue(1);
   bindEvents();

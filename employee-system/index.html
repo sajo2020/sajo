@@ -253,6 +253,30 @@
       </div>
 
       <div class="tab-panel" data-tab-panel="admin">
+      <section id="dailyReportCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>每日業績回報</h2>
+            <p>打烊後回報當日營業額、支出與主管日誌；雞量填了會同步更新全員首頁的月目標達成率。同日重複送出會覆寫。</p>
+          </div>
+          <span class="badge">主管／管理員限定</span>
+        </div>
+        <p id="dailyReportStatus" class="small"></p>
+        <div class="form-grid">
+          <label class="field"><span>日期</span><input id="dailyReportDate" type="date"></label>
+          <label class="field"><span>營業額（元）</span><input id="dailyReportRevenue" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label class="field"><span>支出（元）</span><input id="dailyReportExpense" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label class="field"><span>今日雞量（支，可留空）</span><input id="dailyReportChicken" type="number" min="0" step="1" inputmode="numeric"></label>
+        </div>
+        <label class="field"><span>主管日誌</span><textarea id="dailyReportLog" rows="3" placeholder="今天的狀況、異常、交接事項…"></textarea></label>
+        <div class="button-row">
+          <button id="submitDailyReportButton" class="primary-button" type="button">送出業績回報</button>
+        </div>
+        <h3>本月合計與最近回報</h3>
+        <p id="dailyReportMonthSummary" class="small"></p>
+        <div id="dailyReportTable" class="table-wrap"></div>
+      </section>
+
       <section id="todayOverviewCard" class="card hidden">
         <div class="section-head">
           <div>
@@ -275,7 +299,7 @@
         <div class="section-head">
           <div>
             <h2>閉店上傳今日雞量</h2>
-            <p>上傳後全員首頁的月目標達成率會即時更新；同日重複上傳會覆寫。</p>
+            <p>上傳後全員首頁的月目標達成率會即時更新；同日重複上傳會覆寫。或用上方「每日業績回報」一次填完營業額、支出與雞量。</p>
           </div>
           <span class="badge">主管／管理員</span>
         </div>
