@@ -246,7 +246,7 @@
           </div>
           <span class="badge neutral">八個站位</span>
         </div>
-        <p class="small sop-note">各站詳細 SOP 參數定版後在此公布；正式等級以主管尖峰實作評鑑為準，自評不代表正式評分。</p>
+        <p class="small sop-note">各站 L0／L1／L2 詳細步驟由主管在管理頁補充；正式等級以主管尖峰實作評鑑為準，自評不代表正式評分。</p>
         <div id="sopList" class="sop-list"></div>
       </section>
       </div>
@@ -433,6 +433,49 @@
         </div>
         <button id="certifyButton" class="primary-button" type="button">核定正式等級</button>
         <div id="teamTable" class="table-wrap"></div>
+      </section>
+
+
+      <section id="contentAdminCard" class="card hidden" data-admin-group="certify">
+        <div class="section-head">
+          <div>
+            <h2>開閉店與 SOP 內容管理</h2>
+            <p>在這裡新增或修改開店／閉店檢查表項目，以及各站 L0／L1／L2 的 SOP 詳細步驟。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+
+        <h3>開閉店檢查表項目</h3>
+        <p class="small">一行一項，由上到下就是執行順序；刪掉一行就是移除該項。儲存後明天起（或重置今日檢查表後）生效，今日已建立的紀錄不受影響。</p>
+        <div class="form-grid">
+          <label class="field"><span>開店檢查表項目（一行一項）</span>
+            <textarea id="openingTemplateText" rows="9" placeholder="例如：擦檯面與工作區清潔"></textarea></label>
+          <label class="field"><span>閉店檢查表項目（一行一項）</span>
+            <textarea id="closingTemplateText" rows="9" placeholder="例如：結清與對帳"></textarea></label>
+        </div>
+        <div class="button-row">
+          <button id="saveOpeningTemplateButton" class="primary-button" type="button">儲存開店檢查表</button>
+          <button id="saveClosingTemplateButton" class="primary-button" type="button">儲存閉店檢查表</button>
+        </div>
+        <p id="checklistTemplateResult" class="small" role="status"></p>
+
+        <h3>SOP 內容</h3>
+        <p class="small">選站位與等級，寫下這個等級要熟悉的步驟、參數與注意事項；儲存後員工在 SOP 分頁點開該站即可看到。內容清空儲存即回到預設說明。</p>
+        <div class="form-grid">
+          <label class="field"><span>站位</span><select id="sopContentStation"></select></label>
+          <label class="field"><span>等級</span>
+            <select id="sopContentLevel">
+              <option value="l0">L0 學習中</option>
+              <option value="l1">L1 獨立作業</option>
+              <option value="l2">L2 備援教學</option>
+            </select></label>
+        </div>
+        <label class="field"><span>SOP 詳細步驟</span>
+          <textarea id="sopContentText" rows="8" placeholder="一行一步驟，例如：&#10;1. 先確認……&#10;2. 再……"></textarea></label>
+        <div class="button-row">
+          <button id="saveSopContentButton" class="primary-button" type="button">儲存 SOP 內容</button>
+        </div>
+        <p id="sopContentResult" class="small" role="status"></p>
       </section>
 
       <section id="adminCard" class="card hidden" data-admin-group="people">

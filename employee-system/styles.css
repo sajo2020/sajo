@@ -199,6 +199,11 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
   background: #f3dfc2; color: #7a4a08; font-size: 12px; font-weight: 900;
 }
 .sop-item > .small { padding: 0 16px 14px; margin: 4px 0 0; }
+.sop-custom-content {
+  margin: 4px 0 10px; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: 12px; background: white; color: var(--ink);
+  white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.75; font-size: 14px;
+}
 @media (max-width: 760px) {
   .welcome-grid { grid-template-columns: 1fr; }
   .tab-button { font-size: 13px; }

@@ -59,6 +59,8 @@ const state = {
   closureCalendar: null,
   closureMonth: null,
   storeClosures: null,
+  sopContents: [],
+  checklistTemplate: null,
 };
 
 const demoEmployees = [
@@ -403,9 +405,17 @@ const SOP_LEVEL_REQUIREMENTS = [
   { code: 'l2', name: 'L2 備援教學', requirement: '能教新人並驗收' },
 ];
 
+function sopContentFor(stationCode, levelCode) {
+  const row = (state.sopContents ?? []).find(
+    (item) => item.station_code === stationCode && item.level === levelCode);
+  return row?.content?.trim() ? row.content : '';
+}
+
 function renderSop() {
   $('sopList').innerHTML = STATIONS.map((station) => {
     const formalLevel = state.formalLevels[station.code] ?? 'not_exposed';
+    const hasCustom = SOP_LEVEL_REQUIREMENTS.some(
+      (level) => sopContentFor(station.code, level.code));
     return `
       <details class="sop-item">
         <summary>
@@ -416,15 +426,116 @@ function renderSop() {
           <span class="badge ${formalLevel === 'not_exposed' ? 'neutral' : ''}">正式：${escapeHtml(levelName(formalLevel))}</span>
         </summary>
         <ul class="sop-levels">
-          ${SOP_LEVEL_REQUIREMENTS.map((level) => `
+          ${SOP_LEVEL_REQUIREMENTS.map((level) => {
+            const custom = sopContentFor(station.code, level.code);
+            return `
             <li class="${formalLevel === level.code ? 'current' : ''}">
               <strong>${escapeHtml(level.name)}</strong>：${escapeHtml(level.requirement)}
               ${formalLevel === level.code ? '<span class="sop-current-tag">你目前在這裡</span>' : ''}
-            </li>`).join('')}
+              ${custom ? `<div class="sop-custom-content">${escapeHtml(custom)}</div>` : ''}
+            </li>`;
+          }).join('')}
         </ul>
-        <p class="small">本站詳細 SOP 參數定版後在此公布。</p>
+        ${hasCustom ? '' : '<p class="small">詳細步驟由主管在管理頁補充。</p>'}
       </details>`;
   }).join('');
+}
+
+// ---------- 開閉店與 SOP 內容管理（migration 015） ----------
+// textarea 只在「尚未被使用者改過」時才由程式填入，避免 renderAll 覆蓋編輯中內容：
+// dataset.filledValue 記錄上次程式填入的值，使用者改過（值不同）就不覆蓋。
+function fillTextareaIfUntouched(id, value) {
+  const el = $(id);
+  if (document.activeElement === el) return;
+  if (el.dataset.filledValue !== undefined && el.value !== el.dataset.filledValue) return;
+  el.value = value;
+  el.dataset.filledValue = value;
+}
+
+function forceFillTextarea(id, value) {
+  const el = $(id);
+  el.value = value;
+  el.dataset.filledValue = value;
+}
+
+function renderContentAdmin() {
+  if (!['supervisor', 'admin'].includes(state.employee?.role)) return;
+  const stationSelect = $('sopContentStation');
+  if (!stationSelect.options.length) {
+    stationSelect.innerHTML = STATIONS.map((station) =>
+      `<option value="${station.code}">${escapeHtml(station.name)}</option>`).join('');
+  }
+  const template = state.checklistTemplate;
+  if (template) {
+    fillTextareaIfUntouched('openingTemplateText', (template.opening ?? []).join('\n'));
+    fillTextareaIfUntouched('closingTemplateText', (template.closing ?? []).join('\n'));
+  }
+  fillTextareaIfUntouched('sopContentText',
+    sopContentFor(stationSelect.value || STATIONS[0].code, $('sopContentLevel').value));
+}
+
+async function saveChecklistTemplate(kind) {
+  const textId = kind === 'opening' ? 'openingTemplateText' : 'closingTemplateText';
+  const label = kind === 'opening' ? '開店' : '閉店';
+  const titles = $(textId).value.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (!titles.length) throw new Error(`${label}檢查表至少需要 1 項。`);
+  if (titles.length > 50) throw new Error(`${label}檢查表最多 50 項。`);
+  if (titles.some((title) => title.length > 100)) throw new Error('每個檢查項目最多 100 字。');
+  if (state.demo) {
+    state.checklistTemplate = { ...(state.checklistTemplate ?? {}), [kind]: titles };
+  } else {
+    const { data, error } = await supabase.rpc('save_checklist_template', {
+      p_kind: kind, p_titles: titles,
+    });
+    if (error) throw error;
+    state.checklistTemplate = data;
+  }
+  forceFillTextarea(textId, titles.join('\n'));
+  const message = `${label}檢查表已儲存（${titles.length} 項）；明天起（或重置今日檢查表後）生效，今日已建立的紀錄不受影響。`;
+  $('checklistTemplateResult').textContent = message;
+  setStatus(message, 'success');
+}
+
+async function saveSopContent() {
+  const stationCode = $('sopContentStation').value;
+  const level = $('sopContentLevel').value;
+  const content = $('sopContentText').value;
+  const stationName = STATIONS.find((station) => station.code === stationCode)?.name ?? stationCode;
+  const levelNameText = SOP_LEVEL_REQUIREMENTS.find((item) => item.code === level)?.name ?? level;
+  if (state.demo) {
+    state.sopContents = [
+      ...(state.sopContents ?? []).filter(
+        (item) => !(item.station_code === stationCode && item.level === level)),
+      { station_code: stationCode, level, content, updated_at: new Date().toISOString() },
+    ];
+  } else {
+    const { data, error } = await supabase.rpc('update_sop_content', {
+      p_station_code: stationCode, p_level: level, p_content: content,
+    });
+    if (error) throw error;
+    state.sopContents = data ?? [];
+  }
+  forceFillTextarea('sopContentText', content);
+  renderSop();
+  const message = `${stationName} ${levelNameText} SOP 已儲存，員工在 SOP 分頁點開該站即可看到。`;
+  $('sopContentResult').textContent = message;
+  setStatus(message, 'success');
+}
+
+function bindContentAdminEvents() {
+  const loadSopEditor = () => {
+    forceFillTextarea('sopContentText',
+      sopContentFor($('sopContentStation').value, $('sopContentLevel').value));
+    $('sopContentResult').textContent = '';
+  };
+  $('sopContentStation').addEventListener('change', loadSopEditor);
+  $('sopContentLevel').addEventListener('change', loadSopEditor);
+  $('saveOpeningTemplateButton').addEventListener('click', () =>
+    saveChecklistTemplate('opening').catch((error) => setStatus(error.message, 'error')));
+  $('saveClosingTemplateButton').addEventListener('click', () =>
+    saveChecklistTemplate('closing').catch((error) => setStatus(error.message, 'error')));
+  $('saveSopContentButton').addEventListener('click', () =>
+    saveSopContent().catch((error) => setStatus(error.message, 'error')));
 }
 
 function renderAll() {
@@ -450,6 +561,7 @@ function renderAll() {
   $('appraisalCard').classList.toggle('hidden', !isSupervisor);
   $('closureSettingsCard').classList.toggle('hidden', !isSupervisor);
   $('loginActivityCard').classList.toggle('hidden', !isSupervisor);
+  $('contentAdminCard').classList.toggle('hidden', !isSupervisor);
   $('saveChickenTargetButton').classList.toggle('hidden', state.employee.role !== 'admin');
   $('checklistResetButton').classList.toggle('hidden', !isSupervisor);
   if (state.activeTab === 'admin' && !isSupervisor) state.activeTab = 'home';
@@ -473,6 +585,7 @@ function renderAll() {
   renderLeave();
   renderAppraisal();
   renderChecklist();
+  renderContentAdmin();
   renderTodayOverview();
   applyTab();
 }
@@ -662,6 +775,13 @@ function initDemo() {
   state.storeClosures = {
     fixed_closure_weekday: 0,
     closures: state.closureCalendar.extra_closures,
+  };
+  state.sopContents = [
+    { station_code: 'rice', level: 'l1', content: '（示範）飯台 L1：\n1. 確認蔥醬均勻\n2. 出餐前核對訂單', updated_at: new Date().toISOString() },
+  ];
+  state.checklistTemplate = {
+    opening: state.checklists.opening.items.map((item) => item.title),
+    closing: state.checklists.closing.items.map((item) => item.title),
   };
   state.activeTab = 'home';
   showOnly('app');
@@ -888,6 +1008,10 @@ async function loadExpansionData() {
     'get_closure_calendar', { p_month: monthDate(state.closureMonth) });
   if (!closureError) state.closureCalendar = closureCalendar;
 
+  // SOP 內容（migration 015）：未執行時失敗吞掉，SOP 分頁顯示預設說明。
+  const { data: sopContents, error: sopError } = await supabase.rpc('get_sop_contents');
+  if (!sopError) state.sopContents = sopContents ?? [];
+
   const { data: myPayroll, error: payrollError } = await supabase.rpc('get_my_payroll', { p_month: month });
   if (!payrollError) state.myPayroll = myPayroll;
 
@@ -916,6 +1040,8 @@ async function loadExpansionData() {
     if (!appraisalError) state.appraisal = appraisal;
     const { data: storeClosures, error: storeClosuresError } = await supabase.rpc('list_store_closures');
     if (!storeClosuresError) state.storeClosures = storeClosures;
+    const { data: checklistTemplate, error: templateError } = await supabase.rpc('get_checklist_template');
+    if (!templateError) state.checklistTemplate = checklistTemplate;
   }
 }
 
@@ -2196,6 +2322,7 @@ async function init() {
   bindExpansionEvents();
   bindClosureEvents();
   bindGoalChecklistEvents();
+  bindContentAdminEvents();
 
   if (!supabase) {
     initDemo();
