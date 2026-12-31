@@ -321,6 +321,8 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
 }
 .legend-swatch.fixed { background: var(--surface-2); }
 .legend-swatch.extra { background: #fff1f0; border-color: #e8a49e; }
+.closure-day.has-leave { background: #fff7e6; border-color: var(--gold); }
+.legend-swatch.leave { background: #fff7e6; border-color: var(--gold); }
 .legend-swatch.today { background: white; outline: 2px solid var(--gold); outline-offset: -2px; }
 @media (max-width: 760px) {
   .calendar-toolbar { grid-template-columns: auto 1fr auto; gap: 6px; }

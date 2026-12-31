@@ -1157,11 +1157,17 @@ function renderClosureCalendar() {
     if (day.is_extra_closure) labels.push(day.closure_title || '額外公休');
     if (day.is_fixed_closure) labels.push('固定公休');
     if (day.is_today) labels.push('今天');
+    (day.leaves ?? []).forEach((leave) => {
+      labels.push(leave.status === 'pending'
+        ? `${leave.employee_name} ${leaveTypeLabel(leave.leave_type)}（待審）`
+        : `${leave.employee_name} ${leaveTypeLabel(leave.leave_type)}`);
+    });
     const classes = [
       'closure-day',
       day.is_fixed_closure ? 'fixed-closure' : '',
       day.is_extra_closure ? 'extra-closure' : '',
       day.is_today ? 'today' : '',
+      (day.leaves ?? []).some((leave) => leave.status === 'approved') ? 'has-leave' : '',
     ].filter(Boolean).join(' ');
     const aria = `${day.date} ${weekdayLabel(day.weekday)}`
       + (day.is_closure ? `，公休${day.closure_title ? `：${day.closure_title}` : ''}` : '，點選申請請假');
