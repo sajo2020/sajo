@@ -7,10 +7,9 @@ import {
   calculateEmployeeBonus,
   coefficientForScore,
   nextStationSuggestions,
-  seniorityAllowance,
   summarizeLevels,
-} from './calculations.js?v=20270101e';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270101e';
+} from './calculations.js?v=20270101f';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270101f';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -231,31 +230,19 @@ function renderSelfEstimate(self, formal) {
   const signedMoney = (value) => (value > 0 ? `+${money(value)}` : value < 0 ? `-${money(-value)}` : money(0));
   const diff = self.skillAllowance - formal.skillAllowance;
   const isPartTime = state.employee?.employment_type === 'part_time';
-  const baseSalary = Number(state.employee?.base_salary ?? state.settings?.base_salary ?? 31000) || 31000;
-  const seniority = seniorityAllowance(state.employee?.hire_date ?? null);
-  const estimatedSalary = baseSalary + self.skillAllowance + seniority;
   const next = nextStationSuggestions(state.selfLevels)[0] ?? null;
-  const nextLine = !next
-    ? '八站都已自評 L2，下一步是把經驗教給夥伴、一起把品質守穩。'
+  const nextText = !next
+    ? '八站全 L2，下一步教夥伴'
     : next.allowanceGain > 0
-      ? `下一步最划算：<strong>${escapeHtml(next.stationName)}</strong> ${escapeHtml(levelName(next.fromLevel))} → ${escapeHtml(levelName(next.toLevel))}，+${next.pointsGain} 分，預計加給再 ${signedMoney(next.allowanceGain)}／月`
-      : `下一步：<strong>${escapeHtml(next.stationName)}</strong> ${escapeHtml(levelName(next.fromLevel))} → ${escapeHtml(levelName(next.toLevel))}，+${next.pointsGain} 分（加給已達目前覆蓋上限，積分與獎金占比仍會上升）`;
-  const salaryLine = isPartTime
-    ? '兼職以打卡時薪結算，技能加給預估僅供成長方向參考，不計入兼職薪資。'
-    : `預計公式薪資 ${money(estimatedSalary)}（基本 ${money(baseSalary)}＋預計加給 ${money(self.skillAllowance)}${seniority ? `＋年資 ${money(seniority)}` : ''}，未含值班／加班／獎金）`;
+      ? `下一步 ${escapeHtml(next.stationName)}→${escapeHtml(levelName(next.toLevel))} 再 ${signedMoney(next.allowanceGain)}`
+      : `下一步 ${escapeHtml(next.stationName)}→${escapeHtml(levelName(next.toLevel))} +${next.pointsGain} 分`;
   $('selfEstimateSummary').innerHTML = `
-    <div class="self-estimate-head">
-      <strong>自評即時預估</strong>
-      <span>自評預估，正式以主管評鑑／認證為準</span>
+    <div class="self-estimate-line">
+      <strong>自評 ${self.totalPoints} 分・${escapeHtml(self.stage)}</strong>
+      <span>預計加給 <strong class="estimate-up">${money(self.skillAllowance)}</strong>（比正式 ${signedMoney(diff)}）</span>
+      <span>${nextText}</span>
     </div>
-    <div class="self-estimate-grid">
-      <div><span>自評積分</span><strong>${self.totalPoints} 分</strong><small>${escapeHtml(self.stage)}</small></div>
-      <div><span>預計技能加給</span><strong>${money(self.skillAllowance)}</strong><small>關鍵 ${money(self.criticalAllowance)}＋一般 ${money(self.generalAllowance)}</small></div>
-      <div><span>比目前正式加給</span><strong class="${diff > 0 ? 'estimate-up' : ''}">${signedMoney(diff)}</strong><small>目前正式 ${money(formal.skillAllowance)}</small></div>
-      <div><span>${isPartTime ? '結算方式' : '預計公式薪資'}</span><strong>${isPartTime ? '時薪結算' : money(estimatedSalary)}</strong><small>${isPartTime ? '見獎金薪資分頁累計' : '基本＋加給＋年資'}</small></div>
-    </div>
-    <p class="self-estimate-next">${nextLine}</p>
-    <p class="self-estimate-note">${escapeHtml(salaryLine)}</p>
+    <div class="self-estimate-sub">自評預估，正式以主管評鑑／認證為準${isPartTime ? '；兼職以時薪結算，加給僅供參考' : ''}</div>
   `;
 }
 

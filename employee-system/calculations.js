@@ -51,7 +51,7 @@ export function summarizeLevels(levelsByStation) {
   const skillAllowance = criticalAllowance + generalAllowance;
 
   let stage = '學習員';
-  if (totalPoints >= 18 && criticalCovered >= 2) stage = '儲備幹部';
+  if (totalPoints >= 25 && criticalCovered >= 2) stage = '儲備幹部';
   else if (totalPoints >= 12) stage = '多站骨幹';
   else if (totalPoints >= 6) stage = '正式站員';
 
