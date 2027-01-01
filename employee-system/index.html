@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://tjbgtwbejijdfahxfupl.supabase.co wss://tjbgtwbejijdfahxfupl.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://access.line.me">
   <title>砂舟夥伴系統</title>
-  <link rel="stylesheet" href="styles.css?v=20270101c">
-  <script src="config.js?v=20270101c"></script>
+  <link rel="stylesheet" href="styles.css?v=20270101e">
+  <script src="config.js?v=20270101e"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -201,7 +201,7 @@
         <div class="section-head">
           <div>
             <h2>請假申請</h2>
-            <p>可請整天或小時（0.5 小時單位）。選「中午休息回補」核准後利用午休補回、主管確認後不扣薪，未回補月底轉扣薪；選「直接扣薪」事假／其他全額、病假半薪，月底計薪自動扣除。遲到與請假亦列入考績評鑑。</p>
+            <p>可請整天或小時（1 小時單位）。選「中午休息回補」核准後利用午休補回、主管確認後不扣薪，未回補月底轉扣薪；選「直接扣薪」事假／其他全額、病假半薪，月底計薪自動扣除。遲到與請假亦列入考績評鑑。</p>
           </div>
           <span class="badge neutral">考績評鑑</span>
         </div>
@@ -219,7 +219,7 @@
             <option value="day">整天（8 小時）</option>
             <option value="hours">小時請假</option>
           </select></label>
-          <label class="field hidden" id="leaveHoursField"><span>請假時數（0.5 小時單位）</span><input id="leaveHours" type="number" min="0.5" max="8" step="0.5" value="1"></label>
+          <label class="field hidden" id="leaveHoursField"><span>請假時數（1 小時單位）</span><input id="leaveHours" type="number" min="1" max="8" step="1" value="1"></label>
           <label class="field"><span>處理方式</span><select id="leaveCompensation">
             <option value="makeup">中午休息回補（補完不扣薪）</option>
             <option value="deduct">直接扣薪</option>
@@ -282,6 +282,7 @@
           <span id="assessmentStatus" class="badge neutral">尚未送出</span>
         </div>
         <div id="assessmentReviewBanner" class="assessment-review-banner hidden" role="status"></div>
+        <div id="selfEstimateSummary" class="self-estimate" aria-live="polite"></div>
         <div id="stationList" class="station-list"></div>
         <label class="field">
           <span>想跟主管說的話（選填）</span>
@@ -744,6 +745,6 @@
       <p>正式積分以主管評鑑與認證為準；獎金以每月鎖定結算為準。</p>
     </footer>
   </main>
-  <script type="module" src="app.js?v=20270101c"></script>
+  <script type="module" src="app.js?v=20270101e"></script>
 </body>
 </html>

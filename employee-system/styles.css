@@ -382,3 +382,41 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
   font-size: 12px; font-weight: 900; text-align: center; vertical-align: 1px;
 }
 .admin-subnav button.active .group-badge { background: #fff; color: #c62828; }
+
+/* 自評即時預估總結（sticky，點選站位時看得到） */
+.self-estimate {
+  position: sticky; top: 8px; z-index: 6;
+  margin-top: 16px; padding: 14px 16px;
+  border: 1.5px solid var(--gold); border-radius: 16px;
+  background: linear-gradient(180deg, #fff7e6, #fffdf8);
+  box-shadow: 0 8px 22px rgba(84, 48, 20, .14);
+}
+.self-estimate-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: 10px; flex-wrap: wrap;
+}
+.self-estimate-head strong { color: var(--brand); font-size: 17px; }
+.self-estimate-head span { color: var(--muted); font-size: 12px; font-weight: 800; }
+.self-estimate-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px; margin-top: 10px;
+}
+.self-estimate-grid > div {
+  background: rgba(255, 255, 255, .72); border: 1px solid var(--line);
+  border-radius: 12px; padding: 10px; min-width: 0;
+}
+.self-estimate-grid span, .self-estimate-grid small {
+  display: block; color: var(--muted); font-size: 12px; font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.self-estimate-grid strong {
+  display: block; margin: 3px 0; font-size: clamp(18px, 4.5vw, 24px);
+  color: var(--ink); overflow-wrap: anywhere;
+}
+.self-estimate-grid strong.estimate-up { color: var(--brand); }
+.self-estimate-next { margin: 10px 0 0; line-height: 1.65; }
+.self-estimate-note { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+@media (max-width: 760px) {
+  .self-estimate { top: 6px; padding: 12px; }
+  .self-estimate-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+}
