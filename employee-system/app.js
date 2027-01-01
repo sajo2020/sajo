@@ -8,8 +8,8 @@ import {
   coefficientForScore,
   nextStationSuggestions,
   summarizeLevels,
-} from './calculations.js?v=20270101f';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270101f';
+} from './calculations.js?v=20270101g';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270101g';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -901,7 +901,18 @@ async function recordLoginOnce() {
 }
 
 async function handleSession(session) {
-  state.user = session?.user ?? null;
+  const nextUser = session?.user ?? null;
+  // 同一使用者且已綁定員工：這是 token 自動刷新（TOKEN_REFRESHED，約每小時
+  // 或切回分頁時觸發）或重複的 SIGNED_IN/INITIAL_SESSION，不是重新登入。
+  // 只更新 session 使用者物件，不重設分頁、不全量重載、不重記登入，
+  // 避免使用者在其他分頁設定到一半被跳回首頁、編輯中內容被 renderAll 覆蓋。
+  // 未綁定（pending）時不走這裡，綁定完成後的下一次事件仍會完整載入。
+  if (nextUser && state.user?.id === nextUser.id
+      && state.employee && state.employee.auth_user_id === nextUser.id) {
+    state.user = nextUser;
+    return;
+  }
+  state.user = nextUser;
   if (!state.user) {
     state.employee = null;
     showOnly('login');
@@ -2734,7 +2745,15 @@ async function init() {
     if (data.session || callbackResult !== 'failed') {
       await handleSession(data.session);
     }
-    supabase.auth.onAuthStateChange((_event, session) => {
+    supabase.auth.onAuthStateChange((event, session) => {
+      // init 已用 getSession 處理過目前 session，訂閱後立刻送來的
+      // INITIAL_SESSION 是同一份，不重跑（避免全量重載與跳回首頁，
+      // 也保留 LINE callback 失敗時已顯示的錯誤訊息）。
+      if (event === 'INITIAL_SESSION') return;
+      // TOKEN_REFRESHED / USER_UPDATED：同使用者已綁定時 handleSession
+      // 會直接略過；未綁定或換使用者才完整處理（例如剛完成綁定）。
+      // SIGNED_OUT 走 handleSession(null) 回登入畫面；
+      // SIGNED_IN（真的重新登入）完整載入並回首頁。
       handleSession(session).catch((authError) => setStatus(authError.message, 'error'));
     });
   } catch (error) {
