@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://tjbgtwbejijdfahxfupl.supabase.co wss://tjbgtwbejijdfahxfupl.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://access.line.me">
   <title>砂舟夥伴系統</title>
-  <link rel="stylesheet" href="styles.css?v=20270101b">
-  <script src="config.js?v=20270101b"></script>
+  <link rel="stylesheet" href="styles.css?v=20270101c">
+  <script src="config.js?v=20270101c"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -201,7 +201,7 @@
         <div class="section-head">
           <div>
             <h2>請假申請</h2>
-            <p>遲到與請假列入考績評鑑，作為獎金品質係數與晉升參考；不自動扣薪，扣薪規則待定版後公布。</p>
+            <p>可請整天或小時（0.5 小時單位）。選「中午休息回補」核准後利用午休補回、主管確認後不扣薪，未回補月底轉扣薪；選「直接扣薪」事假／其他全額、病假半薪，月底計薪自動扣除。遲到與請假亦列入考績評鑑。</p>
           </div>
           <span class="badge neutral">考績評鑑</span>
         </div>
@@ -214,6 +214,15 @@
             <!-- 特休尚未開放，先隱藏；開放時取消註解即可 -->
             <!-- <option value="annual">特休</option> -->
             <option value="other">其他</option>
+          </select></label>
+          <label class="field"><span>整天／小時</span><select id="leaveDurationMode">
+            <option value="day">整天（8 小時）</option>
+            <option value="hours">小時請假</option>
+          </select></label>
+          <label class="field hidden" id="leaveHoursField"><span>請假時數（0.5 小時單位）</span><input id="leaveHours" type="number" min="0.5" max="8" step="0.5" value="1"></label>
+          <label class="field"><span>處理方式</span><select id="leaveCompensation">
+            <option value="makeup">中午休息回補（補完不扣薪）</option>
+            <option value="deduct">直接扣薪</option>
           </select></label>
           <label class="field"><span>事由</span><input id="leaveReason" type="text" placeholder="例如：家中有事／身體不適"></label>
           <label class="field"><span>附件（病假需附就醫證明；照片或 PDF，10MB 內）</span><input id="leaveAttachment" type="file" accept="image/*,.pdf"></label>
@@ -332,6 +341,17 @@
         </div>
         <label class="field"><span>月份</span><input id="payrollMonth" type="month"></label>
         <div id="myPayrollDetail" class="table-wrap"></div>
+      </section>
+
+      <section id="myPartTimeCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2>兼職本月累計</h2>
+            <p>依打卡最早到最晚計算；當日超過 5 小時才扣午休（依系統設定）。月底薪資明細鎖定後為正式金額。</p>
+          </div>
+          <span class="badge neutral">兼職 PT</span>
+        </div>
+        <div id="myPartTimeDetail" class="table-wrap"></div>
       </section>
       </div>
 
@@ -564,7 +584,7 @@
         <div class="section-head">
           <div>
             <h2>打卡設定</h2>
-            <p>站在店內按「用目前位置設為店面座標」，再確認半徑與上班時間。</p>
+            <p>站在店內按「用目前位置設為店面座標」，再確認半徑與上班時間。兼職午休扣除：當日打卡跨距超過 5 小時才扣，0 表示不扣。</p>
           </div>
           <span class="badge">管理員</span>
         </div>
@@ -575,6 +595,7 @@
           <label class="field"><span>上班時間</span><input id="settingStartTime" type="time"></label>
           <label class="field"><span>下班時間</span><input id="settingEndTime" type="time"></label>
           <label class="field"><span>遲到寬限（分鐘）</span><input id="settingGrace" type="number" min="0" step="1"></label>
+          <label class="field"><span>兼職午休扣除（分鐘，0＝不扣）</span><input id="settingLunchBreak" type="number" min="0" max="240" step="5"></label>
         </div>
         <div class="button-row">
           <button id="useCurrentLocationButton" class="secondary-button" type="button">用目前位置設為店面座標</button>
@@ -644,7 +665,7 @@
         <div class="section-head">
           <div>
             <h2>主管：考績評鑑</h2>
-            <p>遲到與請假列入考績評鑑，作為獎金品質係數與晉升參考；不自動扣薪，扣薪規則待定版。</p>
+            <p>遲到與請假列入考績評鑑；回補型請假補完後按「確認回補完成」銷帳，未確認者月底計薪自動轉扣薪。</p>
           </div>
           <span class="badge">主管／管理員</span>
         </div>
@@ -664,7 +685,7 @@
         <div class="section-head">
           <div>
             <h2>主管：每月計薪</h2>
-            <p>依打卡工時、正式技能加給、年資與鎖定獎金產生草稿；核對調整後再鎖定。</p>
+            <p>依打卡工時、正式技能加給、年資、鎖定獎金與請假扣薪（直接扣薪＋回補未完成）產生草稿；核對調整後再鎖定。</p>
           </div>
           <span class="badge">主管／管理員</span>
         </div>
@@ -686,6 +707,17 @@
           <label class="field"><span>備註</span><input id="payNote" type="text"></label>
         </div>
         <button id="updatePayrollItemButton" class="primary-button" type="button">儲存調整</button>
+      </section>
+
+      <section id="partTimeAdminCard" class="card hidden" data-admin-group="money">
+        <div class="section-head">
+          <div>
+            <h2>兼職 PT 月結算</h2>
+            <p>每位兼職當月上班天數、總時數與薪資；工時以打卡最早到最晚計算，當日超過 5 小時才扣午休（依打卡設定的午休分鐘）。月份跟上方計薪月份相同。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <div id="partTimeSummaryTable" class="table-wrap"></div>
       </section>
 
       <section id="bonusAdminCard" class="card hidden" data-admin-group="money">
@@ -712,6 +744,6 @@
       <p>正式積分以主管評鑑與認證為準；獎金以每月鎖定結算為準。</p>
     </footer>
   </main>
-  <script type="module" src="app.js?v=20270101b"></script>
+  <script type="module" src="app.js?v=20270101c"></script>
 </body>
 </html>

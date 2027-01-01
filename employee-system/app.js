@@ -8,8 +8,8 @@ import {
   coefficientForScore,
   nextStationSuggestions,
   summarizeLevels,
-} from './calculations.js?v=20270101b';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270101b';
+} from './calculations.js?v=20270101c';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270101c';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -64,6 +64,7 @@ const state = {
   checklistTemplate: null,
   adminReminders: null,
   submittedAssessments: [],
+  partTimeSummary: null,
 };
 
 const demoEmployees = [
@@ -72,6 +73,7 @@ const demoEmployees = [
   { id: 'demo-meiyao', display_name: '美瑤（示範）', role: 'employee', pool_type: 'employee', employment_type: 'full_time', hire_date: null, base_salary: null, hourly_wage: null, active: true, bound: false },
   { id: 'demo-miaoci', display_name: '妙慈（示範）', role: 'employee', pool_type: 'employee', employment_type: 'full_time', hire_date: null, base_salary: null, hourly_wage: null, active: true, bound: false },
   { id: 'demo-agan', display_name: '阿甘（示範）', role: 'employee', pool_type: 'employee', employment_type: 'full_time', hire_date: null, base_salary: null, hourly_wage: null, active: true, bound: false },
+  { id: 'demo-pt', display_name: '兼職小幫手（示範）', role: 'employee', pool_type: 'none', employment_type: 'part_time', hire_date: null, base_salary: null, hourly_wage: 205, active: true, bound: false },
 ];
 
 function setStatus(message, type = '') {
@@ -731,6 +733,7 @@ function renderAll() {
   $('memberCard').classList.toggle('hidden', !isSupervisor);
   $('attendanceAdminCard').classList.toggle('hidden', !isSupervisor);
   $('payrollAdminCard').classList.toggle('hidden', !isSupervisor);
+  $('partTimeAdminCard').classList.toggle('hidden', !isSupervisor);
   $('memberFormWrap').classList.toggle('hidden', state.employee.role !== 'admin');
   $('settingsCard').classList.toggle('hidden', state.employee.role !== 'admin');
   $('adminCard').classList.toggle('hidden', state.employee.role !== 'admin');
@@ -757,6 +760,7 @@ function renderAll() {
   renderClock();
   renderAttendanceAdmin();
   renderPayroll();
+  renderPartTime();
   renderSop();
   renderMonthlyGoal();
   renderDailyReports();
@@ -976,6 +980,30 @@ function initDemo() {
     review_decision: null, review_message: null, reviewed_at: null, reviewer_name: null,
     items: { chopping: 'l1', chicken_cooking: 'not_exposed', prep_sauce: 'not_exposed', rice: 'l1', noodles: 'l2', drinks: 'l2', cashier_pickup: 'l2', inventory: 'l1' },
   }];
+  state.partTimeSummary = {
+    month: monthDate(currentMonthValue()), lunch_break_minutes: 60,
+    employees: [{ employee_id: 'demo-pt', display_name: '兼職小幫手（示範）', work_days: 12, total_hours: 84, hourly_wage: 205, total_pay: 17220 }],
+  };
+  state.myLeave = {
+    month_approved_days: 1, month_personal_days: 1, month_sick_days: 0,
+    month_annual_days: 0, month_other_days: 0, pending_count: 0,
+    month_approved_hours: 2, month_makeup_pending_hours: 2,
+    requests: [{
+      id: 'demo-leave-1', leave_date: new Date().toISOString().slice(0, 10),
+      leave_type: 'personal', reason: '示範：小時請假待回補', status: 'approved',
+      hours: 2, compensation: 'makeup', makeup_done_at: null,
+      review_note: '核准，午休回補', attachment_path: null,
+    }],
+  };
+  state.leaveRequests = {
+    requests: [{
+      id: 'demo-leave-1', employee_id: 'demo-meiyao', display_name: '美瑤（示範）',
+      leave_date: new Date().toISOString().slice(0, 10), leave_type: 'personal',
+      reason: '示範：小時請假待回補', status: 'approved', hours: 2,
+      compensation: 'makeup', makeup_done_at: null, review_note: '核准，午休回補',
+      attachment_path: null,
+    }],
+  };
   state.adminReminders = {
     pending_leaves: [{ id: 'demo-leave', employee_name: '美瑤（示範）', leave_date: new Date().toISOString().slice(0, 10), leave_type: 'personal', created_at: new Date().toISOString() }],
     submitted_assessments: [{ employee_id: 'demo-wife', employee_name: '老闆娘（示範）', submitted_at: new Date().toISOString() }],
@@ -1190,6 +1218,16 @@ const leaveTypeLabel = (type) => ({
 const leaveStatusLabel = (status) => ({
   pending: '待審核', approved: '已核准', rejected: '已駁回', cancelled: '已取消',
 }[status] ?? status);
+const leaveCompensationLabel = (request) => {
+  if ((request.compensation ?? 'deduct') === 'makeup') {
+    return request.makeup_done_at ? '午休回補（已完成）' : '午休回補（待回補）';
+  }
+  return '直接扣薪';
+};
+const leaveHoursLabel = (request) => {
+  const hours = Number(request.hours ?? 8);
+  return hours >= 8 ? '整天 8 小時' : `${hours} 小時`;
+};
 
 async function loadExpansionData() {
   const month = monthDate($('payrollMonth').value || $('bonusMonth').value);
@@ -1215,6 +1253,11 @@ async function loadExpansionData() {
 
   const { data: myPayroll, error: payrollError } = await supabase.rpc('get_my_payroll', { p_month: month });
   if (!payrollError) state.myPayroll = myPayroll;
+
+  // PT 月結算（migration 021）：主管看全部、員工只看自己；未執行時失敗吞掉。
+  const { data: partTimeSummary, error: partTimeError } = await supabase.rpc(
+    'part_time_month_summary', { p_month: month });
+  if (!partTimeError) state.partTimeSummary = partTimeSummary;
 
   const { data: goal, error: goalError } = await supabase.rpc('get_monthly_goal', { p_month: month });
   if (!goalError) state.monthlyGoal = goal;
@@ -1339,6 +1382,7 @@ function renderSettings() {
   $('settingStartTime').value = (settings.work_start_time ?? '07:30').slice(0, 5);
   $('settingEndTime').value = (settings.work_end_time ?? '19:30').slice(0, 5);
   $('settingGrace').value = settings.late_grace_minutes ?? 5;
+  $('settingLunchBreak').value = settings.lunch_break_minutes ?? 0;
 }
 
 function renderClock() {
@@ -1607,18 +1651,22 @@ function renderLeave() {
     return;
   }
   $('myLeaveSummaryLine').textContent =
-    `本月遲到 ${lateCount} 次；請假已核准 ${leave.month_approved_days ?? 0} 天`
-    + `（事假 ${leave.month_personal_days ?? 0}、病假 ${leave.month_sick_days ?? 0}、`
+    `本月遲到 ${lateCount} 次；請假已核准 ${leave.month_approved_days ?? 0} 筆`
+    + `（共 ${leave.month_approved_hours ?? (leave.month_approved_days ?? 0) * 8} 小時；`
+    + `事假 ${leave.month_personal_days ?? 0}、病假 ${leave.month_sick_days ?? 0}、`
     + `特休 ${leave.month_annual_days ?? 0}、其他 ${leave.month_other_days ?? 0}）；`
-    + `待審核 ${leave.pending_count ?? 0} 筆。遲到與請假列入考績評鑑。`;
+    + `待回補 ${leave.month_makeup_pending_hours ?? 0} 小時（未回補月底轉扣薪）；`
+    + `待審核 ${leave.pending_count ?? 0} 筆。`;
   const requests = leave.requests ?? [];
   $('myLeaveTable').innerHTML = requests.length ? `
     <table>
-      <thead><tr><th>日期</th><th>假別</th><th>事由</th><th>附件</th><th>狀態</th><th>主管回覆</th><th></th></tr></thead>
+      <thead><tr><th>日期</th><th>假別</th><th>時數</th><th>處理方式</th><th>事由</th><th>附件</th><th>狀態</th><th>主管回覆</th><th></th></tr></thead>
       <tbody>${requests.map((request) => `
         <tr>
           <td>${escapeHtml(request.leave_date)}</td>
           <td>${leaveTypeLabel(request.leave_type)}</td>
+          <td>${leaveHoursLabel(request)}</td>
+          <td>${leaveCompensationLabel(request)}</td>
           <td>${escapeHtml(request.reason ?? '—')}</td>
           <td>${leaveAttachmentCell(request)}</td>
           <td>${leaveStatusLabel(request.status)}</td>
@@ -1669,12 +1717,14 @@ function renderAppraisal() {
   $('pendingLeaveTable').innerHTML = state.leaveRequests
     ? (pending.length ? `
     <table>
-      <thead><tr><th>員工</th><th>日期</th><th>假別</th><th>事由</th><th>附件</th><th>審核</th></tr></thead>
+      <thead><tr><th>員工</th><th>日期</th><th>假別</th><th>時數</th><th>處理方式</th><th>事由</th><th>附件</th><th>審核</th></tr></thead>
       <tbody>${pending.map((request) => `
         <tr>
           <td>${escapeHtml(request.display_name)}</td>
           <td>${escapeHtml(request.leave_date)}</td>
           <td>${leaveTypeLabel(request.leave_type)}</td>
+          <td>${leaveHoursLabel(request)}</td>
+          <td>${leaveCompensationLabel(request)}</td>
           <td>${escapeHtml(request.reason ?? '—')}</td>
           <td>${leaveAttachmentCell(request)}</td>
           <td>
@@ -1689,15 +1739,20 @@ function renderAppraisal() {
     .filter((r) => ['approved', 'rejected'].includes(r.status)).slice(0, 20);
   $('reviewedLeaveTable').innerHTML = reviewed.length ? `
     <table>
-      <thead><tr><th>員工</th><th>日期</th><th>假別</th><th>狀態</th><th>主管回覆</th><th>改判</th></tr></thead>
+      <thead><tr><th>員工</th><th>日期</th><th>假別</th><th>時數</th><th>處理方式</th><th>狀態</th><th>主管回覆</th><th>回補／改判</th></tr></thead>
       <tbody>${reviewed.map((request) => `
         <tr>
           <td>${escapeHtml(request.display_name)}</td>
           <td>${escapeHtml(request.leave_date)}</td>
           <td>${leaveTypeLabel(request.leave_type)}</td>
+          <td>${leaveHoursLabel(request)}</td>
+          <td>${leaveCompensationLabel(request)}</td>
           <td>${leaveStatusLabel(request.status)}</td>
           <td>${escapeHtml(request.review_note ?? '—')}</td>
           <td>
+            ${request.status === 'approved' && (request.compensation ?? 'deduct') === 'makeup' && !request.makeup_done_at
+              ? `<button class="primary-button" type="button" data-confirm-makeup="${request.id}">確認回補完成</button>`
+              : ''}
             <textarea rows="2" data-leave-review-message="${request.id}" placeholder="改判回覆（改駁回必填原因）"></textarea>
             ${request.status === 'approved'
               ? `<button class="secondary-button" type="button" data-review-leave="${request.id}" data-approved="false">改駁回</button>`
@@ -1731,10 +1786,33 @@ function renderAppraisal() {
     });
   });
 
+  document.querySelectorAll('[data-confirm-makeup]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        if (state.demo) {
+          const target = (state.leaveRequests?.requests ?? [])
+            .find((r) => r.id === button.dataset.confirmMakeup);
+          if (target) target.makeup_done_at = new Date().toISOString();
+          if (state.myLeave) state.myLeave.month_makeup_pending_hours = 0;
+          renderAll();
+          setStatus('示範模式：已模擬確認回補完成，不會扣薪。', 'success');
+          return;
+        }
+        const { error } = await supabase.rpc('confirm_makeup', {
+          p_id: button.dataset.confirmMakeup,
+        });
+        if (error) throw error;
+        await loadAppData();
+        renderAll();
+        setStatus('已確認回補完成，這筆請假不會扣薪。', 'success');
+      } catch (error) { setStatus(error.message, 'error'); }
+    });
+  });
+
   const rows = state.appraisal?.employees ?? [];
   $('appraisalTable').innerHTML = rows.length ? `
     <table>
-      <thead><tr><th>員工</th><th>出勤天數</th><th>遲到</th><th>早退</th><th>缺下班卡</th><th>請假（核准）</th><th>事／病／特／其他</th><th>待審</th><th>無紀錄（排除公休）</th></tr></thead>
+      <thead><tr><th>員工</th><th>出勤天數</th><th>遲到</th><th>早退</th><th>缺下班卡</th><th>請假（核准）</th><th>請假時數</th><th>待回補</th><th>事／病／特／其他</th><th>待審</th><th>無紀錄（排除公休）</th></tr></thead>
       <tbody>${rows.map((row) => `
         <tr>
           <td>${escapeHtml(row.display_name)}</td>
@@ -1742,7 +1820,9 @@ function renderAppraisal() {
           <td>${row.late_count}</td>
           <td>${row.early_leave_count}</td>
           <td>${row.missing_out_count}</td>
-          <td>${row.leave_approved_days} 天</td>
+          <td>${row.leave_approved_days} 筆</td>
+          <td>${row.leave_approved_hours ?? row.leave_approved_days * 8} 小時</td>
+          <td>${row.leave_makeup_pending_hours ?? 0} 小時</td>
           <td>${row.leave_personal_days}／${row.leave_sick_days}／${row.leave_annual_days}／${row.leave_other_days}</td>
           <td>${row.leave_pending_count}</td>
           <td>${row.no_record_days ?? row.weekday_no_record_days ?? 0} 天</td>
@@ -1761,6 +1841,7 @@ function payrollItemRows(item) {
     ['獎金', item.bonus_amount],
     ['其他加項', item.other_add],
     ['應領合計', item.gross_pay],
+    [`請假扣薪（${item.leave_deduction_hours ?? 0} 小時）`, -Number(item.leave_deduction_amount || 0)],
     ['勞保自付', -Number(item.labor_insurance || 0)],
     ['健保自付', -Number(item.health_insurance || 0)],
     ['勞退自提', -Number(item.pension_deduction || 0)],
@@ -1791,7 +1872,7 @@ function renderPayroll() {
     : '這個月份尚未產生薪資草稿。';
   $('payrollTable').innerHTML = items.length ? `
     <table>
-      <thead><tr><th>員工</th><th>類型</th><th>基本</th><th>技能</th><th>年資</th><th>加班</th><th>兼職</th><th>獎金</th><th>扣繳</th><th>實領</th></tr></thead>
+      <thead><tr><th>員工</th><th>類型</th><th>基本</th><th>技能</th><th>年資</th><th>加班</th><th>兼職</th><th>獎金</th><th>請假扣薪</th><th>扣繳</th><th>實領</th></tr></thead>
       <tbody>${items.map((item) => `
         <tr>
           <td>${escapeHtml(item.display_name)}</td>
@@ -1802,6 +1883,7 @@ function renderPayroll() {
           <td>${money(item.overtime_pay)}</td>
           <td>${money(item.part_time_pay)}</td>
           <td>${money(item.bonus_amount)}</td>
+          <td>${money(item.leave_deduction_amount)}${Number(item.leave_deduction_hours || 0) ? `（${item.leave_deduction_hours} 小時）` : ''}</td>
           <td>${money(Number(item.labor_insurance || 0) + Number(item.health_insurance || 0) + Number(item.pension_deduction || 0) + Number(item.other_deduct || 0))}</td>
           <td><strong>${money(item.net_pay)}</strong></td>
         </tr>`).join('')}</tbody>
@@ -1809,6 +1891,41 @@ function renderPayroll() {
   $('payrollItemSelect').innerHTML = items.length
     ? items.map((item) => `<option value="${item.id}">${escapeHtml(item.display_name)}（實領 ${money(item.net_pay)}）</option>`).join('')
     : '<option value="">尚無薪資項目</option>';
+}
+
+function renderPartTime() {
+  const summary = state.partTimeSummary;
+  const rows = summary?.employees ?? [];
+  const isSupervisor = ['supervisor', 'admin'].includes(state.employee?.role);
+  if (isSupervisor) {
+    $('partTimeSummaryTable').innerHTML = rows.length ? `
+      <table>
+        <thead><tr><th>兼職員工</th><th>上班天數</th><th>總時數</th><th>時薪</th><th>薪資總額</th></tr></thead>
+        <tbody>${rows.map((row) => `
+          <tr>
+            <td>${escapeHtml(row.display_name)}</td>
+            <td>${row.work_days} 天</td>
+            <td>${row.total_hours} 小時</td>
+            <td>${money(row.hourly_wage)}</td>
+            <td><strong>${money(row.total_pay)}</strong></td>
+          </tr>`).join('')}</tbody>
+      </table>
+      <p class="small">午休扣除 ${summary.lunch_break_minutes ?? 0} 分鐘（當日跨距超過 5 小時才扣）；正式金額以月底計薪鎖定為準。</p>`
+      : '<p class="small">目前沒有兼職員工，或兼職月結算尚未啟用（執行 migration 021 後顯示）。</p>';
+  }
+  const mine = rows.find((row) => row.employee_id === state.employee?.id);
+  const showMine = state.employee?.employment_type === 'part_time';
+  $('myPartTimeCard').classList.toggle('hidden', !showMine);
+  if (showMine) {
+    $('myPartTimeDetail').innerHTML = mine ? `
+      <table><tbody>
+        <tr><td>本月上班天數</td><td>${mine.work_days} 天</td></tr>
+        <tr><td>本月累計時數</td><td>${mine.total_hours} 小時</td></tr>
+        <tr><td>時薪</td><td>${money(mine.hourly_wage)}</td></tr>
+        <tr><td>預估薪資</td><td><strong>${money(mine.total_pay)}</strong></td></tr>
+      </tbody></table>`
+      : '<p class="small">本月尚無打卡時數，或結算尚未啟用。</p>';
+  }
 }
 
 function getCurrentPosition() {
@@ -1863,10 +1980,19 @@ function bindExpansionEvents() {
   $('clockOutButton').addEventListener('click', () =>
     handleClock('out').catch((error) => { $('clockResult').textContent = error.message; setStatus(error.message, 'error'); }));
 
+  $('leaveDurationMode').addEventListener('change', () => {
+    $('leaveHoursField').classList.toggle('hidden', $('leaveDurationMode').value !== 'hours');
+  });
+
   $('submitLeaveButton').addEventListener('click', async () => {
     try {
       if (state.demo) throw new Error('示範模式：接上 Supabase 後才能送出請假申請。');
       if (!$('leaveDate').value) throw new Error('請先選請假日期。');
+      const leaveHours = $('leaveDurationMode').value === 'hours'
+        ? Number($('leaveHours').value) : 8;
+      if (!(leaveHours >= 0.5 && leaveHours <= 8) || (leaveHours * 2) % 1 !== 0) {
+        throw new Error('請假時數須為 0.5 小時單位，介於 0.5 到 8 小時。');
+      }
       const file = $('leaveAttachment').files?.[0] ?? null;
       if ($('leaveType').value === 'sick' && !file) {
         throw new Error('病假需附證明附件（就醫證明照片或 PDF）。');
@@ -1884,13 +2010,21 @@ function bindExpansionEvents() {
           .upload(attachmentPath, file, { contentType: file.type });
         if (uploadError) throw new Error(`附件上傳失敗：${uploadError.message}`);
       }
-      const { error } = await supabase.rpc('submit_leave_request', {
+      const leaveArgs = {
         p_leave_date: $('leaveDate').value,
         p_leave_type: $('leaveType').value,
         p_reason: $('leaveReason').value.trim() || null,
         p_attachment_path: attachmentPath,
         p_attachment_name: file?.name ?? null,
-      });
+        p_hours: leaveHours,
+        p_compensation: $('leaveCompensation').value,
+      };
+      let { error } = await supabase.rpc('submit_leave_request', leaveArgs);
+      if (error && leaveHours === 8 && leaveArgs.p_compensation === 'deduct') {
+        // migration 021 未執行時，整天直接扣薪退回舊簽名送出。
+        const { p_hours, p_compensation, ...legacyArgs } = leaveArgs;
+        ({ error } = await supabase.rpc('submit_leave_request', legacyArgs));
+      }
       if (error) throw error;
       $('leaveReason').value = '';
       $('leaveAttachment').value = '';
@@ -1964,14 +2098,21 @@ function bindExpansionEvents() {
   $('saveSettingsButton').addEventListener('click', async () => {
     try {
       if (state.demo) throw new Error('示範模式：接上 Supabase 後才能儲存設定。');
-      const { error } = await supabase.rpc('update_system_settings', {
+      const settingsArgs = {
         p_store_lat: $('settingLat').value === '' ? null : Number($('settingLat').value),
         p_store_lng: $('settingLng').value === '' ? null : Number($('settingLng').value),
         p_clock_radius_meters: Number($('settingRadius').value) || null,
         p_work_start_time: $('settingStartTime').value || null,
         p_work_end_time: $('settingEndTime').value || null,
         p_late_grace_minutes: $('settingGrace').value === '' ? null : Number($('settingGrace').value),
-      });
+        p_lunch_break_minutes: $('settingLunchBreak').value === '' ? null : Number($('settingLunchBreak').value),
+      };
+      let { error } = await supabase.rpc('update_system_settings', settingsArgs);
+      if (error) {
+        // migration 021 未執行時退回舊簽名（午休分鐘不會儲存）。
+        const { p_lunch_break_minutes, ...legacyArgs } = settingsArgs;
+        ({ error } = await supabase.rpc('update_system_settings', legacyArgs));
+      }
       if (error) throw error;
       await loadAppData();
       setStatus('打卡設定已儲存。', 'success');

@@ -247,6 +247,49 @@ export function partTimePay({ hours, hourlyWage }) {
   return Math.round(Math.max(0, Number(hours) || 0) * (Number(hourlyWage) || 0));
 }
 
+// ---------- 小時請假扣薪（與 migration 021 generate_payroll 一致） ----------
+// 直接扣薪全數計入；中午休息回補已確認完成不扣，未確認月底轉扣薪。
+// 事假/其他全額、病假半薪；時薪 = 月薪（基本+技能+年資）/ 30 / 8。
+// leaves: [{ leaveType, hours, compensation: 'makeup'|'deduct', makeupDone }]
+export function leaveDeduction({ monthlyWage = 0, leaves = [] } = {}) {
+  let hours = 0;
+  let weightedHours = 0;
+  for (const leave of leaves ?? []) {
+    const deducts = leave.compensation === 'deduct'
+      || (leave.compensation === 'makeup' && !leave.makeupDone);
+    if (!deducts) continue;
+    const leaveHours = Math.max(0, Number(leave.hours) || 0);
+    hours += leaveHours;
+    weightedHours += leaveHours * (leave.leaveType === 'sick' ? 0.5 : 1);
+  }
+  const hourly = (Number(monthlyWage) || 0) / 30 / 8;
+  return {
+    hours: Math.round(hours * 100) / 100,
+    weightedHours: Math.round(weightedHours * 100) / 100,
+    amount: Math.round(weightedHours * hourly),
+  };
+}
+
+// PT 每日計薪工時：打卡最早-最晚跨距，當日跨距 > 5 小時才扣午休分鐘。
+export function partTimeDailyHours(spanHours, lunchBreakMinutes = 0) {
+  const span = Math.max(0, Number(spanHours) || 0);
+  if (span <= 5) return span;
+  return Math.max(span - Math.max(0, Number(lunchBreakMinutes) || 0) / 60, 0);
+}
+
+// PT 月結算：dailySpanHours 為當月每日跨距陣列。
+export function partTimeMonthSummary({ dailySpanHours = [], hourlyWage = 0, lunchBreakMinutes = 0 } = {}) {
+  const days = (dailySpanHours ?? []).filter((span) => Number(span) > 0);
+  const totalHours = days.reduce(
+    (sum, span) => sum + partTimeDailyHours(span, lunchBreakMinutes), 0);
+  return {
+    workDays: days.length,
+    totalHours: Math.round(totalHours * 100) / 100,
+    hourlyWage: Number(hourlyWage) || 0,
+    totalPay: partTimePay({ hours: totalHours, hourlyWage }),
+  };
+}
+
 // 單人月薪組成試算（與 generate_payroll RPC 相同口徑）。
 export function calculatePayroll({
   employmentType = 'full_time',
@@ -265,6 +308,8 @@ export function calculatePayroll({
   pensionDeduction = 0,
   otherAdd = 0,
   otherDeduct = 0,
+  leaveDeductionHours = 0,
+  leaveDeductionAmount = 0,
   settings = {},
 }) {
   const isFullTime = employmentType === 'full_time';
@@ -280,8 +325,10 @@ export function calculatePayroll({
   const partTime = isFullTime ? 0 : partTimePay({ hours: partTimeHours, hourlyWage });
   const bonus = Number(bonusAmount) || 0;
   const grossPay = base + skill + seniority + duty + overtime + partTime + bonus + (Number(otherAdd) || 0);
+  const leaveDeduction = isFullTime ? Number(leaveDeductionAmount) || 0 : 0;
   const netPay =
     grossPay -
+    leaveDeduction -
     (Number(laborInsurance) || 0) -
     (Number(healthInsurance) || 0) -
     (Number(pensionDeduction) || 0) -
@@ -296,6 +343,8 @@ export function calculatePayroll({
     partTimeHours: isFullTime ? 0 : Number(partTimeHours) || 0,
     partTimePay: partTime,
     bonusAmount: bonus,
+    leaveDeductionHours: isFullTime ? Number(leaveDeductionHours) || 0 : 0,
+    leaveDeductionAmount: leaveDeduction,
     grossPay,
     netPay,
   };
