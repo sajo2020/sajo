@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>砂舟卡片式訂單佇列 DEMO</title>
+<style>
+body{font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#faf3e7;color:#3a2a1a;margin:0}
+header{background:#fff;border-bottom:1px solid #e3d3b8;padding:14px 16px;position:sticky;top:0}
+h1{margin:0;font-size:20px;color:#8e2323}.sub{font-size:12px;color:#8a7663;margin-top:2px}
+main{max-width:900px;margin:0 auto;padding:16px}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.qcard{background:#fff;border:2px solid #eadfc9;border-radius:16px;padding:14px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.qcard.first{border-color:#8e2323;background:#fff7e8}.qcard.late{border-color:#b91c1c}
+.qrank{display:inline-flex;width:38px;height:38px;border-radius:50%;background:#8e2323;color:#fff;align-items:center;justify-content:center;font-size:19px;font-weight:700}
+.qsrc{display:inline-block;padding:3px 10px;border-radius:99px;background:#f3e5cf;font-size:13px;font-weight:700}
+.qitems{font-size:17px;font-weight:600;line-height:1.6;margin:10px 0}
+.qdone{width:100%;padding:14px;border:0;border-radius:12px;background:#4d7c0f;color:#fff;font-size:17px;font-weight:700;margin-top:10px;cursor:pointer}
+.qaccept{width:100%;padding:14px;border:0;border-radius:12px;background:#d97706;color:#fff;font-size:17px;font-weight:700;margin-top:10px;cursor:pointer}
+.small{font-size:12px;color:#8a7663}.warn{color:#b91c1c;font-weight:700}
+</style></head><body>
+<header><h1>訂單佇列</h1><div class="sub">依應開始製作時間自動排序・製作完成點按消單（DEMO 假資料）</div></header>
+<main>
+<div style="display:flex;gap:6px;margin-bottom:12px">
+<button id="tabAct" onclick="view='act';render()" style="flex:1;padding:12px;border-radius:12px;border:1px solid #d8c49a;font-size:16px;font-weight:700">待製作佇列</button>
+<button id="tabDone" onclick="view='done';render()" style="flex:1;padding:12px;border-radius:12px;border:1px solid #d8c49a;font-size:16px;font-weight:700">已完成訂單</button>
+</div>
+<div id="orders"></div></main>
+<script>
+const fmt=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const now=Date.now();
+let orders=[
+ {no:105,src:'線上預約',name:'王小姐',items:['招牌全餐 ×2','斑蘭紅茶 ×1'],w:2,due:now+55*60000,created:now-20*60000,status:'doing'},
+ {no:101,src:'現場',name:'現場客',items:['海南雞腿飯 ×1'],w:1,due:now+12*60000,created:now-3*60000,status:'doing'},
+ {no:104,src:'線上預約',name:'陳先生',items:['南洋套餐 ×1'],w:1,due:now+40*60000,created:now-15*60000,status:'new'},
+ {no:102,src:'線上',name:'林同學',items:['海南雞飯 ×2','魚丸湯 ×1'],w:2,due:now+18*60000,created:now-2*60000,status:'new'},
+ {no:103,src:'電話',name:'張太太',items:['半隻雞（海南雞）×1','雞汁飯 ×2'],w:2,due:now+25*60000,created:now-5*60000,status:'doing'}
+];
+let lastDone=null;let view='act';let kw='';
+const prep=o=>Math.max(5,Math.ceil(o.w*0.5));
+const startBy=o=>o.due-prep(o)*60000;
+function complete(i){orders[i].status='done';lastDone=i;render();}
+function undo(){if(lastDone!==null){orders[lastDone].status='doing';lastDone=null;}render();}
+function restore(i){orders[i].status='doing';view='act';render();}
+function render(){
+ document.getElementById('tabAct').style.background=view==='act'?'#8e2323':'#fff';
+ document.getElementById('tabAct').style.color=view==='act'?'#fff':'#3a2a1a';
+ document.getElementById('tabDone').style.background=view==='done'?'#8e2323':'#fff';
+ document.getElementById('tabDone').style.color=view==='done'?'#fff':'#3a2a1a';
+ const act=orders.filter(o=>o.status!=='done').sort((a,b)=>startBy(a)-startBy(b)||a.created-b.created);
+ const done=orders.filter(o=>o.status==='done').sort((a,b)=>b.due-a.due);
+ if(view==='done'){
+  const list=done.filter(o=>!kw||String(o.no).includes(kw)||o.name.includes(kw));
+  document.getElementById('orders').innerHTML=
+  `<input placeholder="搜尋取餐號碼或姓名" value="${kw}" oninput="kw=this.value;render()" style="width:100%;box-sizing:border-box;font-size:16px;padding:12px;border:1px solid #d8c6a8;border-radius:12px;margin-bottom:12px">`+
+  (list.length?'<div class="qgrid">'+list.map(o=>{const i=orders.indexOf(o);
+   return `<div class="qcard" style="opacity:.85">
+   <div><span class="qsrc">${o.src}</span> <b>#${o.no}</b> ${o.name} <span class="small">已完成</span></div>
+   <div class="qitems">${o.items.join('<br>')}</div>
+   <div class="small">取餐 ${fmt(o.due)}</div>
+   <button class="qaccept" onclick="restore(${i})">↩ 找回訂單（回佇列）</button>
+   </div>`;}).join('')+'</div>'
+  :'<p class="small">沒有符合的已完成訂單。</p>');
+  return;
+ }
+ document.getElementById('orders').innerHTML=
+ `<p class="small">待製作 ${act.length} 張・已完成消單 ${done.length} 張${done.length?'　<a href="#" onclick="undo();return false">復原上一張</a>':''}</p>`+
+ (act.length?'<div class="qgrid">'+act.map((o,si)=>{const i=orders.indexOf(o);const late=Date.now()>startBy(o);
+  return `<div class="qcard ${si===0?'first':''} ${late?'late':''}">
+  <div><span class="qrank">${si+1}</span> <span class="qsrc">${o.src}</span> <b>#${o.no}</b> ${o.name}</div>
+  <div class="qitems">${o.items.join('<br>')}</div>
+  <div class="${late?'warn':'small'}">應開始 ${fmt(startBy(o))}${late?'（已逾時，先做這張）':''}・取餐 ${fmt(o.due)}</div>
+  ${o.status==='new'
+    ?`<button class="qaccept" onclick="orders[${i}].status='doing';render()">確認接單</button>`
+    :`<button class="qdone" onclick="complete(${i})">✓ 製作完成，消單</button>`}
+  </div>`;}).join('')+'</div>'
+ :'<p class="small">佇列已清空，全部完成。</p>');
+}
+render();
+</script></body></html>

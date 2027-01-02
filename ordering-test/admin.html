@@ -1,0 +1,84 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>砂舟點餐系統管理員後台 DEMO</title>
+<style>
+body{font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#faf3e7;color:#3a2a1a;margin:0}
+header{background:#fff;border-bottom:1px solid #e3d3b8;padding:14px 16px;position:sticky;top:0;z-index:5}
+h1{margin:0;font-size:20px;color:#8e2323}.sub{font-size:12px;color:#8a7663;margin-top:2px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-top:10px}.tabs button{white-space:nowrap;padding:9px 14px;border-radius:99px;border:1px solid #d8c49a;background:#fff;font-size:15px}
+.tabs button.on{background:#8e2323;color:#fff;border-color:#8e2323}
+main{max-width:860px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid #eadfc9;border-radius:14px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.big{font-size:26px;font-weight:700;color:#8e2323}.small{font-size:12px;color:#8a7663}
+.row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f0e4cf;gap:8px}
+input,textarea,select{font-size:16px;padding:9px;border:1px solid #d8c6a8;border-radius:9px;background:#fff}
+textarea{width:100%;box-sizing:border-box}
+.btn{padding:10px 16px;border:0;border-radius:10px;background:#8e2323;color:#fff;font-size:15px;font-weight:700}
+.btn.ghost{background:#fff;color:#8e2323;border:1px solid #8e2323}
+.switch{width:52px;height:30px;accent-color:#8e2323}
+h2{font-size:17px;color:#8e2323}
+</style></head><body>
+<header><h1>砂舟海南雞飯・管理員後台</h1><div class="sub">DEMO（假資料）・僅管理員可見營收與改價</div>
+<div class="tabs" id="tabs"></div></header>
+<main id="main"></main>
+<script>
+const CATS=['招牌套餐','招牌雞飯','南洋特色','乾盤','小菜湯品','飲品','單點分享'];
+let menu=[["0", "南洋套餐", "辣喜樂媽或咖哩雞飯配三色奶茶，南洋味一次到位", "205"], ["0", "招牌全餐", "雞腿飯＋雞蛋皮蛋豆腐＋斑蘭紅茶，吃飽也吃巧", "195"], ["0", "雞腿套餐", "整隻去骨雞腿配斑蘭紅茶，肉感最滿足", "145"], ["0", "經典套餐", "海南雞飯配斑蘭紅茶，第一次來先吃這套", "135"], ["1", "海南雞腿飯", "去骨雞腿嫩滑多汁，配雞汁飯最對味", "105"], ["1", "海南燒雞腿飯", "燒雞腿皮香肉嫩，越嚼越香", "105"], ["1", "海南雞飯", "清爽經典，雞肉嫩、飯香濃", "95"], ["1", "海南燒雞飯", "香氣燒雞，配蔥鹽醬更提味", "95"], ["2", "辣喜樂媽飯", "參巴辣勁十足，愛吃辣的選這碗", "145"], ["2", "南洋咖哩雞飯", "濃郁咖哩配雞肉與水煮蛋，醬香下飯", "145"], ["2", "南洋咖哩飯（無肉）", "濃郁咖哩醬配雞汁飯，清爽無肉版", "75"], ["3", "乾盤麵", "南洋乾拌麵，醬香不油膩", "60"], ["3", "乾盤冬粉", "冬粉吸滿醬汁，滑順好入口", "60"], ["3", "乾盤米粉", "米粉乾拌，南洋家常味", "60"], ["4", "雞蛋皮蛋豆腐", "冰涼滑嫩，配主餐剛剛好", "55"], ["4", "燙青菜（青江菜）", "清燙青江菜，補一點清爽", "55"], ["4", "魚丸湯", "熱湯配主餐，暖胃剛好", "55"], ["4", "燙豆芽", "爽脆豆芽，清爽解膩", "55"], ["4", "自製手工魚餃湯", "手工魚餃，湯頭清甜", "65"], ["4", "手工魚餃冬粉湯", "魚餃加冬粉，一碗有飽足感", "80"], ["5", "恐龍美祿", "美祿粉堆成小山，巧克力麥芽香濃", "85"], ["5", "三色奶茶（冰）", "三層漸層，茶香奶香椰香一次喝到", "75"], ["5", "印度拉茶", "拉出綿密泡沫，香料奶茶風味", "75"], ["5", "檸檬茶", "酸甜清爽，配辣味最解膩", "65"], ["5", "檸檬水", "清新檸檬水，簡單解渴", "55"], ["5", "斑蘭紅茶", "斑蘭葉香氣的紅茶，砂舟招牌飲品", "50"], ["5", "錫蘭紅茶", "經典錫蘭紅茶，順口不澀", "35"], ["6", "半隻雞", "約 3–4 人分享，海南或燒雞二選一", "340"], ["6", "全雞", "約 6–8 人分享，聚餐整隻上桌", "650"], ["6", "海南雞腿肉（單點）", "單點一份去骨雞腿肉", "80"], ["6", "海南燒雞腿（單點）", "單點一份燒雞腿肉", "80"], ["6", "海南雞肉（單點）", "單點一份海南雞肉", "70"], ["6", "海南燒雞肉（單點）", "單點一份燒雞肉", "70"], ["6", "加購雞汁飯", "雞汁拌飯，加一份更飽足", "30"], ["6", "單點雞汁飯", "單點一碗香濃雞汁飯", "35"]].map(m=>({cat:+m[0],name:m[1],desc:m[2],price:+m[3],on:true}));
+let tab='dash';
+const TABS=[['dash','總覽'],['menu','菜單管理'],['notice','公告/歡迎頁'],['shop','營業設定'],['chicken','雞量參數'],['orders','訂單/匯出'],['users','帳號權限']];
+function render(){
+ document.getElementById('tabs').innerHTML=TABS.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join('');
+ const m=document.getElementById('main');
+ if(tab==='dash')m.innerHTML=`
+  <div class="grid">
+   <div class="card">今日營收（示範）<div class="big">NT$34,231</div><div class="small">現金應收＝實收，未結清 0 張</div></div>
+   <div class="card">今日訂單<div class="big">156 張</div><div class="small">線上 98・現場 44・電話 14</div></div>
+   <div class="card">平均客單價<div class="big">NT$219</div><div class="small">套餐占比 31%</div></div>
+   <div class="card">今日用雞<div class="big">27 隻</div><div class="small">海南 17・燒雞 10（月目標 740 隻）</div></div>
+  </div>
+  <div class="card"><h2>雞量池即時狀態</h2>
+   ${[['海南雞肉',114],['海南雞腿',65],['燒雞肉',68],['燒雞腿',38]].map(p=>`<div class="row"><span>${p[0]}</span><b>${p[1]} 份</b></div>`).join('')}
+  </div>
+  <div class="card"><h2>提醒</h2><p>燒雞肉剩 68 份，依今日速度約 16:30 售完；咖哩與辣喜樂媽將自動改海南雞肉。</p></div>`;
+ if(tab==='menu'){let h='<div class="card"><h2>菜單管理（35 項）</h2><p class="small">改價、上下架即時同步客人端與櫃台端；改價會記錄誰、何時、舊價新價。</p>';
+  CATS.forEach((c,ci)=>{h+=`<h2>${c}</h2>`;menu.forEach((it,i)=>{if(it.cat!==ci)return;
+   h+=`<div class="row"><span>${it.name}<br><span class="small">${it.desc}</span></span>
+   <span>NT$<input type="number" value="${it.price}" style="width:72px" onchange="menu[${i}].price=+this.value;alert('${it.name} 已改為 NT$'+this.value+'（DEMO）')">
+   <label class="small">上架</label><input class="switch" type="checkbox" ${it.on?'checked':''} onchange="menu[${i}].on=this.checked"></span></div>`;});});
+  m.innerHTML=h+'</div>';}
+ if(tab==='notice')m.innerHTML=`<div class="card"><h2>公告 / 廣告歡迎頁</h2>
+  <p class="small">客人打開點餐頁先看到歡迎圖與公告一行，不擋選單。</p>
+  <label>歡迎頁標題</label><br><input style="width:100%;box-sizing:border-box" value="謝謝你把砂舟當日常"><br><br>
+  <label>公告內容</label><textarea rows="5">24 小時接單，取餐 10:50–19:00。
+20 份以上大量訂單請提前來電 0986-853-600，以便備料。
+謝謝你，讓美味繼續下去。</textarea><br><br>
+  <button class="btn" onclick="alert('已儲存（DEMO）')">儲存公告</button>
+  <button class="btn ghost" onclick="alert('正式版可上傳歡迎頁圖片')">更換歡迎圖</button></div>`;
+ if(tab==='shop')m.innerHTML=`<div class="card"><h2>營業設定</h2>
+  <div class="row"><span>線上接單</span><b>24 小時</b></div>
+  <div class="row"><span>取餐時間</span><span><input type="time" value="10:50"> – <input type="time" value="19:00"></span></div>
+  <div class="row"><span>固定店休</span><span>每週日</span></div>
+  <div class="row"><span>額外店休</span><span>2027-01-16 <button class="btn ghost" onclick="alert('正式版可新增/刪除店休日')">管理</button></span></div>
+  <div class="row"><span>暫停接單（忙不過來時）</span><input class="switch" type="checkbox" onchange="alert(this.checked?'已暫停線上接單（DEMO）':'已恢復接單（DEMO）')"></div>
+  <br><button class="btn" onclick="alert('已儲存（DEMO）')">儲存設定</button></div>`;
+ if(tab==='chicken')m.innerHTML=`<div class="card"><h2>雞量與排單參數</h2>
+  ${[['海南雞備雞（隻）',17],['燒雞備雞（隻）',10],['安全緩衝：海南肉',5],['安全緩衝：海南腿',3],['安全緩衝：燒肉',2],['安全緩衝：燒腿',2],['產能上限（份/10分鐘）',15],['咖哩改海南門檻（燒雞肉剩）',10]].map(r=>`<div class="row"><span>${r[0]}</span><input type="number" value="${r[1]}" style="width:80px"></div>`).join('')}
+  <p class="small">一隻雞＝雞肉 7 份＋雞腿 4 份；半隻扣 3.5＋2、全雞扣 7＋4；緩衝 17:30 釋放。</p>
+  <button class="btn" onclick="alert('已儲存（DEMO）')">儲存參數</button></div>`;
+ if(tab==='orders')m.innerHTML=`<div class="card"><h2>訂單查詢 / 匯出</h2>
+  <div class="row"><span>日期區間</span><span><input type="date"> – <input type="date"></span></div>
+  <div class="row"><span>來源</span><select><option>全部</option><option>線上</option><option>現場</option><option>電話</option></select></div>
+  <br><button class="btn" onclick="exportCsv()">匯出訂單 CSV</button>
+  <button class="btn ghost" onclick="alert('正式版匯出雞量流水，可對帳月目標 740 隻')">匯出雞量流水</button>
+  <p class="small">資料完整匯出，不被平台綁住；客人手機 90 天後自動遮罩。</p></div>`;
+ if(tab==='users')m.innerHTML=`<div class="card"><h2>帳號權限</h2>
+  ${[['吳耿誌','管理員','全部功能'],['老闆娘','管理員','全部功能'],['櫃台員工','員工','櫃台點餐＋佇列，看不到營收、不能改價'],['廚房','員工','只看訂單佇列']].map(u=>`<div class="row"><span><b>${u[0]}</b>・${u[1]}<br><span class="small">${u[2]}</span></span></div>`).join('')}
+  <br><button class="btn ghost" onclick="alert('正式版在此新增/停用帳號')">新增帳號</button></div>`;
+}
+function exportCsv(){
+ const rows=[['訂單編號','來源','取餐時間','內容','總額'],['101','線上預約','12:40','海南雞腿飯 x2',210],['102','現場','12:15','海南雞飯 x1',95]];
+ const csv='\ufeff'+rows.map(r=>r.join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='shazhou-orders-demo.csv';a.click();
+}
+render();
+</script></body></html>
