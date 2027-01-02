@@ -45,23 +45,28 @@
 .cash{display:flex;gap:6px;margin-top:8px}.cash button{flex:1;padding:10px;border:1px solid #ccc;background:#fff;border-radius:6px}
 @media(max-width:1100px){.cats{width:118px}.right{width:290px}.side{width:84px}.items{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
 @media(max-width:860px){
- .app{flex-direction:column;height:auto;min-height:100vh}
- .side{width:100%;flex-direction:row;align-items:center;overflow-x:auto}
- .side .clock{border:0;padding:8px 10px;white-space:nowrap}
- .side button{padding:12px 14px;white-space:nowrap}
- .side .sp{display:none}.side .small{white-space:nowrap}
- .cats{width:100%;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid #ddd}
- .cats h3{display:none}.cats #cats{display:flex}
- .cats button{white-space:nowrap;width:auto;padding:13px 16px}
- .center{min-height:0}.items{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));max-height:46vh}
- .pad{min-height:0}
- .right{width:100%;border-left:0;border-top:2px solid #ddd}
- .lines{max-height:40vh}
+ .app{flex-direction:row;height:100dvh}
+ .side{width:56px}.side .clock{font-size:11px;padding:8px 2px}
+ .side button{padding:14px 2px;font-size:13px}.side .small{font-size:10px}
+ .cats{width:82px}.cats h3{padding:10px 2px;font-size:14px}
+ .cats button{padding:13px 8px;font-size:14px}
+ .topbar{font-size:12px;padding:7px 10px;gap:8px}
+ .items{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));padding:8px;gap:7px}
+ .item{font-size:14px;padding:10px;min-height:78px}
+ .pad{padding:9px;min-height:150px}.pad h3{font-size:14px}
+ .padgrid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+ .opt{padding:12px 4px;font-size:14px}
+ .right{width:36%;min-width:210px}
+ .rtools button{font-size:12px;padding:9px 1px}
+ .lines{padding:0 10px}.line b{font-size:15px}
+ .rfoot{padding:10px}.checkout{padding:14px;font-size:17px}
 }
-@media(max-width:480px){
+@media(max-width:560px){
+ .side{width:44px}.side button{font-size:12px}.side .clock{display:none}
+ .cats{width:66px}.cats button{font-size:13px;padding:12px 5px}
  .items{grid-template-columns:repeat(2,1fr)}
- .padgrid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
- .opt{padding:13px 6px;font-size:15px}
+ .right{min-width:178px;width:38%}
+ .topbar span:nth-child(2),.topbar span:nth-child(3){display:none}
 }
 </style></head><body>
 <div class="app">
