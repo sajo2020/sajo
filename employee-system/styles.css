@@ -402,4 +402,32 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
   .self-estimate { padding: 7px 10px; }
   .self-estimate-line { font-size: 13px; gap: 2px 10px; }
 }
+
+/* 歸屬感與價值感（migration 023）：精簡卡片，手機不佔版面 */
+.celebration-card { border-top: 4px solid var(--gold); padding-top: 10px; padding-bottom: 10px; }
+.celebration-line { margin: 4px 0; font-weight: 700; overflow-wrap: anywhere; }
+.growth-card { border-top: 4px solid var(--gold); }
+.growth-line { margin: 6px 0; overflow-wrap: anywhere; }
+.recognition-line { margin: 6px 0; overflow-wrap: anywhere; }
+.growth-cert-list { margin: 6px 0; padding-left: 18px; }
+.growth-cert-list li { margin: 2px 0; }
+.gratitude-card { border-top: 4px solid var(--brand); }
+.welcome-new-line { margin: 6px 0; font-weight: 700; overflow-wrap: anywhere; }
+.gratitude-list { display: grid; gap: 8px; margin: 10px 0; }
+.gratitude-item {
+  background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 8px 12px; overflow-wrap: anywhere;
 }
+.gratitude-item p { margin: 3px 0; }
+.gratitude-delete { padding: 2px 8px; font-size: 13px; }
+.gratitude-form { margin-top: 10px; }
+.goal-celebration { font-weight: 800; color: var(--brand); overflow-wrap: anywhere; }
+.team-coverage { margin-top: 12px; }
+.coverage-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.coverage-chip {
+  border: 1px solid var(--line); border-radius: 999px;
+  padding: 3px 10px; font-size: 13px; background: var(--surface-2);
+  max-width: 100%; overflow-wrap: anywhere;
+}
+.coverage-chip.covered { background: #e7f2e2; border-color: #9db98a; }
+.coverage-chip.needs-backup { background: #fdf0e3; border-color: var(--gold); }

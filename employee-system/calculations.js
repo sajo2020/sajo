@@ -399,3 +399,63 @@ export function checklistProgress(items = []) {
     next: pendingItems[0] ?? null,
   };
 }
+
+// ---------- 歸屬感與價值感（migration 023） ----------
+// 階段進度：距下一階段差幾分；儲備幹部另需至少兩個關鍵站 L1。
+export function stageProgress(levelsByStation) {
+  const summary = summarizeLevels(levelsByStation);
+  const { totalPoints, criticalCovered, stage } = summary;
+  let nextStage = null;
+  let pointsToNext = 0;
+  if (stage === '學習員') {
+    nextStage = '正式站員';
+    pointsToNext = 6 - totalPoints;
+  } else if (stage === '正式站員') {
+    nextStage = '多站骨幹';
+    pointsToNext = 12 - totalPoints;
+  } else if (stage === '多站骨幹') {
+    nextStage = '儲備幹部';
+    pointsToNext = Math.max(25 - totalPoints, 0);
+  }
+  return {
+    stage,
+    totalPoints,
+    criticalCovered,
+    criticalNeeded: Math.max(2 - criticalCovered, 0),
+    nextStage,
+    pointsToNext,
+    isTopStage: nextStage === null,
+  };
+}
+
+// 到職天數：hireDate / today 為 YYYY-MM-DD；未填或格式錯誤回 null。
+export function tenureDays(hireDate, today) {
+  if (!hireDate || !today) return null;
+  const start = Date.parse(`${hireDate}T00:00:00Z`);
+  const end = Date.parse(`${today}T00:00:00Z`);
+  if (Number.isNaN(start) || Number.isNaN(end)) return null;
+  return Math.max(Math.round((end - start) / 86400000), 0);
+}
+
+// 團隊站位覆蓋彙總：每站 L1+ 人數；少於 2 人標示為團隊待補備援（不點名個人）。
+export function coverageSummary(coverageRows = []) {
+  const byCode = new Map((coverageRows ?? []).map((row) => [row.station_code, row]));
+  const stations = STATIONS.map((station) => {
+    const row = byCode.get(station.code) ?? {};
+    const coveredCount = Math.max(0, Number(row.covered_count) || 0);
+    const teachingCount = Math.max(0, Number(row.teaching_count) || 0);
+    return {
+      stationCode: station.code,
+      stationName: station.name,
+      stationType: station.type,
+      coveredCount,
+      teachingCount,
+      needsBackup: coveredCount < 2,
+    };
+  });
+  return {
+    stations,
+    coveredStations: stations.filter((item) => item.coveredCount >= 2).length,
+    backupGaps: stations.filter((item) => item.needsBackup).map((item) => item.stationName),
+  };
+}

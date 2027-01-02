@@ -8,8 +8,11 @@ import {
   coefficientForScore,
   nextStationSuggestions,
   summarizeLevels,
-} from './calculations.js?v=20270101g';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270101g';
+  stageProgress,
+  tenureDays,
+  coverageSummary,
+} from './calculations.js?v=20270102a';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270102a';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -65,6 +68,10 @@ const state = {
   adminReminders: null,
   submittedAssessments: [],
   partTimeSummary: null,
+  gratitude: null,
+  growth: null,
+  teamCoverage: null,
+  celebrations: null,
 };
 
 const demoEmployees = [
@@ -593,7 +600,8 @@ function renderAdminReminders() {
   badge.textContent = String(total);
   badge.classList.toggle('hidden', total <= 0);
   const groupCounts = {
-    people: reminders?.unbound_identities?.length ?? 0,
+    people: (reminders?.unbound_identities?.length ?? 0)
+      + (reminders?.celebrations_upcoming?.length ?? 0),
     attendance: reminders?.pending_leaves?.length ?? 0,
     certify: reminders?.submitted_assessments?.length ?? 0,
     today: 0, money: 0,
@@ -610,10 +618,12 @@ function renderAdminReminders() {
   const leaves = reminders.pending_leaves ?? [];
   const assessments = reminders.submitted_assessments ?? [];
   const unbound = reminders.unbound_identities ?? [];
+  const celebrations = reminders.celebrations_upcoming ?? [];
   const summary = [
     leaves.length ? `待審請假 ${leaves.length} 件` : '',
     assessments.length ? `自評送件 ${assessments.length} 件` : '',
     unbound.length ? `待綁定 LINE ${unbound.length} 件` : '',
+    celebrations.length ? `生日／週年 ${celebrations.length} 件` : '',
   ].filter(Boolean).join('・');
   const itemButton = (text, group, cardId) =>
     `<li><button type="button" class="reminder-item" data-reminder-group="${group}" data-reminder-card="${cardId}"><span>${text}</span><span class="reminder-go">前往處理 ›</span></button></li>`;
@@ -632,7 +642,10 @@ function renderAdminReminders() {
       'certify', 'submittedAssessmentsCard')))
     + group('待綁定 LINE', unbound.map((item) => itemButton(
       `${escapeHtml(item.display_name ?? '（無顯示名稱）')}｜${formatDateTime(item.created_at)} 首次登錄`,
-      'people', 'adminCard')));
+      'people', 'adminCard')))
+    + group('生日／到職週年（未來 7 天）', celebrations.map((item) => itemButton(
+      `${escapeHtml(item.display_name)}｜${item.type === 'birthday' ? '生日' : `到職 ${item.years} 週年`}｜${escapeHtml(item.date)}${item.days_until === 0 ? '（今天）' : `（${item.days_until} 天後）`}`,
+      'people', 'memberCard')));
   document.querySelectorAll('[data-reminder-card]').forEach((button) => {
     button.addEventListener('click', () =>
       goAdminCard(button.dataset.reminderGroup, button.dataset.reminderCard));
@@ -797,6 +810,7 @@ function renderAll() {
   renderAdminReminders();
   renderSubmittedAssessments();
   renderAssessmentReview();
+  renderBelonging();
   renderTodayOverview();
   applyTab();
 }
@@ -1038,11 +1052,47 @@ function initDemo() {
       attachment_path: null,
     }],
   };
+  state.gratitude = {
+    messages: [
+      { id: 'demo-gratitude-1', from_employee_id: 'demo-meiyao', from_name: '美瑤（示範）', to_employee_id: 'demo-miaoci', to_name: '妙慈（示範）', message: '謝謝你尖峰幫我補飯台，蔥醬每份都很均勻！', value_tag: '利他', created_at: new Date().toISOString(), mine: false },
+      { id: 'demo-gratitude-2', from_employee_id: 'demo-wu', from_name: '吳耿誌（示範）', to_employee_id: null, to_name: null, message: '謝謝全團隊這週把品質顧得穩穩的。', value_tag: '負責', created_at: new Date().toISOString(), mine: true },
+    ],
+    colleagues: demoEmployees.filter((e) => e.id !== 'demo-wu')
+      .map((e) => ({ id: e.id, display_name: e.display_name })),
+  };
+  state.growth = {
+    hire_date: '2020-01-01', tenure_days: tenureDays('2020-01-01', taipeiToday()),
+    recent_certifications: [
+      { station_code: 'noodles', station_name: '麵台', level: 'l2', assessed_on: taipeiToday(), effective_month: monthDate(currentMonthValue()) },
+    ],
+    recognitions: [
+      { id: 'demo-recognition-1', kind: 'certification', station_code: 'noodles', level: 'l2', message: '麵台教得清楚，新人跟你學很安心，恭喜通過 L2。', from_name: '主管（示範）', created_at: new Date().toISOString() },
+    ],
+  };
+  state.teamCoverage = {
+    month: monthDate(currentMonthValue()),
+    stations: [
+      { station_code: 'chopping', station_name: '剁台', station_type: 'critical', covered_count: 2, teaching_count: 0 },
+      { station_code: 'chicken_cooking', station_name: '煮雞', station_type: 'critical', covered_count: 1, teaching_count: 0 },
+      { station_code: 'prep_sauce', station_name: '備料／醬料', station_type: 'critical', covered_count: 1, teaching_count: 0 },
+      { station_code: 'rice', station_name: '飯台', station_type: 'general', covered_count: 3, teaching_count: 1 },
+      { station_code: 'noodles', station_name: '麵台', station_type: 'general', covered_count: 2, teaching_count: 2 },
+      { station_code: 'drinks', station_name: '飲料台', station_type: 'general', covered_count: 2, teaching_count: 2 },
+      { station_code: 'cashier_pickup', station_name: '收銀／取餐', station_type: 'general', covered_count: 2, teaching_count: 1 },
+      { station_code: 'inventory', station_name: '倉庫盤點叫貨', station_type: 'general', covered_count: 1, teaching_count: 0 },
+    ],
+  };
+  state.celebrations = {
+    today: [{ employee_id: 'demo-meiyao', display_name: '美瑤（示範）', type: 'birthday', is_me: false }],
+    new_hires: [{ employee_id: 'demo-pt', display_name: '兼職小幫手（示範）', days: 5, is_me: false }],
+    upcoming: [{ employee_id: 'demo-meiyao', display_name: '美瑤（示範）', type: 'birthday', date: taipeiToday(), days_until: 0 }],
+  };
   state.adminReminders = {
+    celebrations_upcoming: state.celebrations.upcoming,
     pending_leaves: [{ id: 'demo-leave', employee_name: '美瑤（示範）', leave_date: new Date().toISOString().slice(0, 10), leave_type: 'personal', created_at: new Date().toISOString() }],
     submitted_assessments: [{ employee_id: 'demo-wife', employee_name: '老闆娘（示範）', submitted_at: new Date().toISOString() }],
     unbound_identities: [{ display_name: '新員工（示範）', created_at: new Date().toISOString() }],
-    total: 3,
+    total: 4,
   };
   state.activeTab = 'home';
   showOnly('app');
@@ -1299,6 +1349,16 @@ async function loadExpansionData() {
     const { data: checklist, error: checklistError } = await supabase.rpc('get_checklist', { p_kind: kind });
     if (!checklistError) state.checklists[kind] = checklist;
   }
+
+  // 歸屬感（migration 023）：未執行時失敗吞掉，不擋主畫面。
+  const { data: gratitude, error: gratitudeError } = await supabase.rpc('list_gratitude');
+  if (!gratitudeError) state.gratitude = gratitude;
+  const { data: growth, error: growthError } = await supabase.rpc('get_my_growth');
+  if (!growthError) state.growth = growth;
+  const { data: teamCoverage, error: coverageError } = await supabase.rpc('get_team_coverage');
+  if (!coverageError) state.teamCoverage = teamCoverage;
+  const { data: celebrations, error: celebrationsError } = await supabase.rpc('get_celebrations');
+  if (!celebrationsError) state.celebrations = celebrations;
 
   if (['supervisor', 'admin'].includes(state.employee.role)) {
     const { data: members, error: membersError } = await supabase.rpc('list_employees');
@@ -2264,6 +2324,14 @@ function renderMonthlyGoal() {
   }
   if (progress.remainingToTarget > 0) parts.push(`距達標還差 ${progress.remainingToTarget} 支`);
   $('monthlyGoalDetail').textContent = parts.join('；') + '。';
+  const celebration = $('monthlyGoalCelebration');
+  if (progress.total >= progress.target) {
+    celebration.textContent = '🎉 團隊達標！這是大家一起完成的，謝謝每一位夥伴的付出。';
+    celebration.classList.remove('hidden');
+  } else {
+    celebration.textContent = '';
+    celebration.classList.add('hidden');
+  }
 
   if (document.activeElement?.id !== 'chickenTarget') {
     $('chickenTarget').value = goal.target ?? 740;
@@ -2674,7 +2742,7 @@ function bindEvents() {
         setStatus('示範模式：正式核定功能已接好介面，接上 Supabase 後才會寫入資料。', 'success');
         return;
       }
-      const { error } = await supabase.rpc('certify_employee_station', {
+      const certifyParams = {
         p_employee_id: $('certEmployee').value,
         p_station_code: $('certStation').value,
         p_level: $('certLevel').value,
@@ -2684,8 +2752,16 @@ function bindEvents() {
         p_food_safety_passed: $('certFoodSafety').checked,
         p_gap_note: $('certGap').value || null,
         p_retest_on: null,
-      });
+        p_message: $('certMessage').value.trim() || null,
+      };
+      let { error } = await supabase.rpc('certify_employee_station', certifyParams);
+      if (error && /p_message|function/i.test(error.message ?? '')) {
+        // migration 023 未執行：退回舊簽名，肯定訊息先不送。
+        const { p_message: _ignored, ...legacyParams } = certifyParams;
+        ({ error } = await supabase.rpc('certify_employee_station', legacyParams));
+      }
       if (error) throw error;
+      $('certMessage').value = '';
       await loadAppData();
       setStatus('正式等級已核定；生效月份起，個人積分、團隊總積分與獎金占比會自動連動。', 'success');
     } catch (error) {
@@ -2718,6 +2794,153 @@ function bindEvents() {
     previewOrLockBonus(true).catch((error) => setStatus(error.message, 'error')));
 }
 
+
+// ---------- 歸屬感與價值感（migration 023） ----------
+function taipeiToday() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+}
+
+function renderBelonging() {
+  renderCelebrations();
+  renderGrowth();
+  renderGratitude();
+  renderTeamCoverage();
+}
+
+function renderCelebrations() {
+  const today = state.celebrations?.today ?? [];
+  const card = $('celebrationCard');
+  card.classList.toggle('hidden', today.length === 0);
+  $('celebrationList').innerHTML = today.map((item) => {
+    const text = item.type === 'birthday'
+      ? (item.is_me ? '🎂 生日快樂！謝謝你成為砂舟的一份子。'
+        : `🎂 今天是 ${escapeHtml(item.display_name)} 的生日，一起祝他生日快樂！`)
+      : (item.is_me ? `🎉 到職 ${item.years} 週年，謝謝你一路同行。`
+        : `🎉 ${escapeHtml(item.display_name)} 到職 ${item.years} 週年，謝謝他的付出！`);
+    return `<p class="celebration-line">${text}</p>`;
+  }).join('');
+}
+
+function renderGrowth() {
+  const formal = summarizeLevels(state.formalLevels);
+  const progress = stageProgress(state.formalLevels);
+  const hireDate = state.growth?.hire_date ?? state.employee?.hire_date ?? null;
+  const days = state.growth?.tenure_days ?? tenureDays(hireDate, taipeiToday());
+  $('growthStageBadge').textContent = formal.stage;
+  const nextText = progress.isTopStage
+    ? '已達儲備幹部，往店長之路邁進'
+    : `距${progress.nextStage}還差 ${progress.pointsToNext} 分`
+      + (progress.nextStage === '儲備幹部' && progress.criticalNeeded > 0
+        ? `，並需再 ${progress.criticalNeeded} 個關鍵站達 L1` : '');
+  $('growthLine').textContent =
+    `${days == null ? '到職日待補' : `在砂舟第 ${days + 1} 天`}・已認證 ${formal.independentStations} 站`
+    + `（可教學 ${formal.teachingStations} 站）・正式積分 ${formal.totalPoints} 分・${nextText}`;
+  const recognitions = state.growth?.recognitions ?? [];
+  $('growthRecognitions').innerHTML = recognitions.length
+    ? `<h3>主管的肯定</h3>${recognitions.map((item) => `
+      <p class="recognition-line">💛 ${escapeHtml(item.message)}
+        <span class="small">— ${escapeHtml(item.from_name ?? '主管')}｜${formatDateTime(item.created_at)}</span></p>`).join('')}`
+    : '';
+  const certifications = state.growth?.recent_certifications ?? [];
+  $('growthCertifications').innerHTML = certifications.length
+    ? `<h3>最近認證</h3><ul class="growth-cert-list">${certifications.map((item) =>
+      `<li>✓ ${escapeHtml(item.station_name)} ${escapeHtml(levelName(item.level))}（${escapeHtml(item.assessed_on)}）</li>`).join('')}</ul>`
+    : '<p class="small">完成第一次站位認證後，里程碑會出現在這裡。</p>';
+}
+
+function renderGratitude() {
+  const isSupervisor = ['supervisor', 'admin'].includes(state.employee?.role);
+  const newHires = state.celebrations?.new_hires ?? [];
+  $('gratitudeWelcome').innerHTML = newHires.map((item) =>
+    `<p class="welcome-new-line">👋 歡迎 ${escapeHtml(item.display_name)} 加入砂舟（到職第 ${item.days + 1} 天），大家多多照顧新夥伴！</p>`).join('');
+  const messages = state.gratitude?.messages ?? [];
+  $('gratitudeList').innerHTML = messages.length ? messages.map((item) => `
+    <article class="gratitude-item">
+      <p><strong>${escapeHtml(item.from_name)}</strong> 謝謝 <strong>${escapeHtml(item.to_name ?? '全團隊')}</strong>
+      ${item.value_tag ? `<span class="badge neutral">${escapeHtml(item.value_tag)}</span>` : ''}</p>
+      <p>${escapeHtml(item.message)}</p>
+      <p class="small">${formatDateTime(item.created_at)}
+      ${(item.mine || isSupervisor) ? `<button type="button" class="ghost-button gratitude-delete" data-delete-gratitude="${item.id}">刪除</button>` : ''}</p>
+    </article>`).join('')
+    : '<p class="small">還沒有感謝訊息，成為第一個說謝謝的人吧。</p>';
+  document.querySelectorAll('[data-delete-gratitude]').forEach((button) => {
+    button.addEventListener('click', () =>
+      deleteGratitude(button.dataset.deleteGratitude)
+        .catch((error) => setStatus(error.message, 'error')));
+  });
+  const colleagues = state.gratitude?.colleagues
+    ?? (state.demo ? demoEmployees.filter((e) => e.id !== state.employee.id) : []);
+  const select = $('gratitudeTo');
+  const current = select.value;
+  select.innerHTML = '<option value="">全團隊</option>' + colleagues.map((item) =>
+    `<option value="${item.id}">${escapeHtml(item.display_name)}</option>`).join('');
+  if ([...select.options].some((option) => option.value === current)) select.value = current;
+}
+
+async function postGratitude() {
+  const message = $('gratitudeMessage').value.trim();
+  if (!message) throw new Error('請先寫下想說的話。');
+  const toId = $('gratitudeTo').value || null;
+  const tag = $('gratitudeTag').value || null;
+  if (state.demo) {
+    const to = demoEmployees.find((e) => e.id === toId);
+    state.gratitude.messages.unshift({
+      id: `demo-gratitude-${Date.now()}`, from_employee_id: state.employee.id,
+      from_name: state.employee.display_name, to_employee_id: toId,
+      to_name: to?.display_name ?? null, message, value_tag: tag,
+      created_at: new Date().toISOString(), mine: true,
+    });
+    $('gratitudeMessage').value = '';
+    renderGratitude();
+    $('gratitudeResult').textContent = '示範模式：感謝已模擬送出。';
+    return;
+  }
+  const { data, error } = await supabase.rpc('post_gratitude', {
+    p_to_employee_id: toId, p_message: message, p_value_tag: tag,
+  });
+  if (error) throw error;
+  state.gratitude = data;
+  $('gratitudeMessage').value = '';
+  renderGratitude();
+  $('gratitudeResult').textContent = '感謝已送出，夥伴們都看得到。';
+}
+
+async function deleteGratitude(id) {
+  if (state.demo) {
+    state.gratitude.messages = state.gratitude.messages.filter((item) => item.id !== id);
+    renderGratitude();
+    setStatus('示範模式：感謝訊息已模擬刪除。', 'success');
+    return;
+  }
+  const { data, error } = await supabase.rpc('delete_gratitude', { p_id: id });
+  if (error) throw error;
+  state.gratitude = data;
+  renderGratitude();
+  setStatus('感謝訊息已刪除。', 'success');
+}
+
+function renderTeamCoverage() {
+  const wrap = $('teamCoverage');
+  if (!state.teamCoverage) { wrap.innerHTML = ''; return; }
+  const summary = coverageSummary(state.teamCoverage.stations ?? []);
+  wrap.innerHTML = `
+    <h3>團隊站位覆蓋（${summary.coveredStations}／8 站已有備援）</h3>
+    <div class="coverage-grid">${summary.stations.map((item) => `
+      <span class="coverage-chip ${item.needsBackup ? 'needs-backup' : 'covered'}">
+        ${escapeHtml(item.stationName)} ${item.coveredCount} 人${item.needsBackup ? '・待補備援' : ''}
+      </span>`).join('')}</div>
+    ${summary.backupGaps.length
+      ? `<p class="small">團隊待補備援：${summary.backupGaps.map(escapeHtml).join('、')}——一起把每一站都補到至少兩個人能獨立作業。</p>`
+      : '<p class="small">每一站都有備援，休假也能安心交給夥伴。</p>'}`;
+}
+
+function bindBelongingEvents() {
+  $('postGratitudeButton').addEventListener('click', () =>
+    postGratitude().catch((error) => setStatus(error.message, 'error')));
+}
+
 async function init() {
   $('bonusMonth').value = currentMonthValue();
   $('payrollMonth').value = currentMonthValue();
@@ -2732,6 +2955,7 @@ async function init() {
   bindClosureEvents();
   bindGoalChecklistEvents();
   bindContentAdminEvents();
+  bindBelongingEvents();
 
   if (!supabase) {
     initDemo();

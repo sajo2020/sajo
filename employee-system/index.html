@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://tjbgtwbejijdfahxfupl.supabase.co wss://tjbgtwbejijdfahxfupl.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://access.line.me">
   <title>砂舟夥伴系統</title>
-  <link rel="stylesheet" href="styles.css?v=20270101g">
-  <script src="config.js?v=20270101g"></script>
+  <link rel="stylesheet" href="styles.css?v=20270102a">
+  <script src="config.js?v=20270102a"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -96,6 +96,49 @@
         </div>
       </section>
 
+      <section id="celebrationCard" class="card celebration-card hidden">
+        <div id="celebrationList"></div>
+      </section>
+
+      <section id="growthCard" class="card growth-card">
+        <div class="section-head">
+          <div>
+            <h2>我的成長</h2>
+            <p>看見自己走過的路，也看見下一步。</p>
+          </div>
+          <span id="growthStageBadge" class="badge neutral">—</span>
+        </div>
+        <p id="growthLine" class="growth-line">—</p>
+        <div id="growthRecognitions"></div>
+        <div id="growthCertifications"></div>
+      </section>
+
+      <section id="gratitudeCard" class="card gratitude-card">
+        <div class="section-head">
+          <div>
+            <h2>夥伴感謝牆</h2>
+            <p>互相支援被看見，砂舟的價值在日常裡發生。</p>
+          </div>
+          <span class="badge neutral">真誠・負責・成長・利他・傳承</span>
+        </div>
+        <div id="gratitudeWelcome"></div>
+        <div id="gratitudeList" class="gratitude-list"></div>
+        <div class="form-grid gratitude-form">
+          <label class="field"><span>感謝對象</span><select id="gratitudeTo"></select></label>
+          <label class="field"><span>價值標籤（可選）</span><select id="gratitudeTag">
+            <option value="">不選標籤</option>
+            <option value="真誠">真誠</option>
+            <option value="負責">負責</option>
+            <option value="成長">成長</option>
+            <option value="利他">利他</option>
+            <option value="傳承">傳承</option>
+          </select></label>
+          <label class="field"><span>想說的話（200 字內）</span><input id="gratitudeMessage" type="text" maxlength="200" placeholder="例如：謝謝你尖峰幫我補飯台"></label>
+        </div>
+        <button id="postGratitudeButton" class="primary-button" type="button">送出感謝</button>
+        <p id="gratitudeResult" class="small"></p>
+      </section>
+
       <section id="workTipCard" class="card tip-card">
         <div class="section-head">
           <div>
@@ -127,6 +170,8 @@
         </div>
         <div id="monthlyGoalMilestones" class="milestone-row"></div>
         <p id="monthlyGoalDetail" class="small"></p>
+        <p id="monthlyGoalCelebration" class="goal-celebration hidden"></p>
+        <div id="teamCoverage" class="team-coverage"></div>
       </section>
 
       <section class="summary-grid" aria-label="個人摘要">
@@ -463,6 +508,7 @@
           <label class="field"><span>評鑑日期</span><input id="certDate" type="date"></label>
           <label class="field"><span>生效月份</span><input id="certEffectiveMonth" type="month"></label>
           <label class="check-field"><input id="certFoodSafety" type="checkbox" checked><span>食安通過</span></label>
+          <label class="field"><span>肯定訊息（認證通過時給員工的祝賀，可選）</span><input id="certMessage" type="text" maxlength="300" placeholder="例如：尖峰節奏穩、品質顧得好，恭喜通過"></label>
           <label class="field"><span>差距／回饋</span><input id="certGap" type="text" placeholder="未通過時寫具體差距"></label>
         </div>
         <button id="certifyButton" class="primary-button" type="button">核定正式等級</button>
@@ -745,6 +791,6 @@
       <p>正式積分以主管評鑑與認證為準；獎金以每月鎖定結算為準。</p>
     </footer>
   </main>
-  <script type="module" src="app.js?v=20270101g"></script>
+  <script type="module" src="app.js?v=20270102a"></script>
 </body>
 </html>
