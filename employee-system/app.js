@@ -14,8 +14,11 @@ import {
   assessmentAdjustments,
   adjustmentSummaryText,
   levelShortName,
-} from './calculations.js?v=20270102e';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270102e';
+} from './calculations.js?v=20270102f';
+import {
+  buildLineAuthorizeUrl, pkceChallenge, randomToken,
+  saveLineAuthPending, loadLineAuthPending, clearLineAuthPending,
+} from './line-auth.js?v=20270102f';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -1424,7 +1427,13 @@ async function previewOrLockBonus(lock) {
   }
 }
 
-const LINE_AUTH_STORAGE_KEY = 'sajo-line-auth';
+// pending 存 localStorage 跨分頁（LINE App 回跳常開新分頁），見 line-auth.js。
+function lineAuthStorages() {
+  let localStorage = null; let sessionStorage = null;
+  try { localStorage = window.localStorage; } catch { /* 不可用 */ }
+  try { sessionStorage = window.sessionStorage; } catch { /* 不可用 */ }
+  return { localStorage, sessionStorage };
+}
 
 function lineRedirectUri() {
   return config.lineRedirectUri || `${window.location.origin}${window.location.pathname}`;
@@ -1439,7 +1448,9 @@ async function startLineLogin() {
     codeVerifier,
     redirectUri: lineRedirectUri(),
   };
-  sessionStorage.setItem(LINE_AUTH_STORAGE_KEY, JSON.stringify(pending));
+  if (!saveLineAuthPending(lineAuthStorages(), pending)) {
+    throw new Error('瀏覽器無法保存登錄驗證資料，請允許網站儲存後再試。');
+  }
   window.location.assign(buildLineAuthorizeUrl({
     channelId: config.lineChannelId,
     redirectUri: pending.redirectUri,
@@ -1462,7 +1473,7 @@ async function handleLineCallback() {
     if (lineError) {
       throw new Error(params.get('error_description') || lineError);
     }
-    const pending = JSON.parse(sessionStorage.getItem(LINE_AUTH_STORAGE_KEY) || 'null');
+    const pending = loadLineAuthPending(lineAuthStorages());
     if (!pending || pending.state !== returnedState) {
       throw new Error('登錄驗證已失效（state 不符），請重新按「使用 LINE 登錄」。');
     }
@@ -1498,7 +1509,7 @@ async function handleLineCallback() {
     setStatus(`LINE 登錄失敗：${error.message}`, 'error');
     return 'failed';
   } finally {
-    sessionStorage.removeItem(LINE_AUTH_STORAGE_KEY);
+    clearLineAuthPending(lineAuthStorages());
     window.history.replaceState({}, '', window.location.pathname);
   }
 }
