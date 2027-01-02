@@ -14,11 +14,11 @@ import {
   assessmentAdjustments,
   adjustmentSummaryText,
   levelShortName,
-} from './calculations.js?v=20270102g';
+} from './calculations.js?v=20270102h';
 import {
   buildLineAuthorizeUrl, pkceChallenge, randomToken,
   saveLineAuthPending, loadLineAuthPending, clearLineAuthPending,
-} from './line-auth.js?v=20270102g';
+} from './line-auth.js?v=20270102h';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -79,6 +79,8 @@ const state = {
   growth: null,
   teamCoverage: null,
   celebrations: null,
+  recertAlerts: [],
+  reconciliation: null,
   recognitionComposer: null,
 };
 
@@ -758,7 +760,8 @@ function renderAdminReminders() {
     people: (reminders?.unbound_identities?.length ?? 0)
       + (reminders?.celebrations_upcoming?.length ?? 0),
     attendance: reminders?.pending_leaves?.length ?? 0,
-    certify: reminders?.submitted_assessments?.length ?? 0,
+    certify: (reminders?.submitted_assessments?.length ?? 0)
+      + (reminders?.recertification_alerts?.length ?? 0),
     today: 0, money: 0,
   };
   document.querySelectorAll('[data-group-badge]').forEach((el) => {
@@ -774,11 +777,13 @@ function renderAdminReminders() {
   const assessments = reminders.submitted_assessments ?? [];
   const unbound = reminders.unbound_identities ?? [];
   const celebrations = reminders.celebrations_upcoming ?? [];
+  const recerts = reminders.recertification_alerts ?? [];
   const summary = [
     leaves.length ? `待審請假 ${leaves.length} 件` : '',
     assessments.length ? `自評送件 ${assessments.length} 件` : '',
     unbound.length ? `待綁定 LINE ${unbound.length} 件` : '',
     celebrations.length ? `生日／週年 ${celebrations.length} 件` : '',
+    recerts.length ? `認證到期 ${recerts.length} 件` : '',
   ].filter(Boolean).join('・');
   const itemButton = (text, group, cardId) =>
     `<li><button type="button" class="reminder-item" data-reminder-group="${group}" data-reminder-card="${cardId}"><span>${text}</span><span class="reminder-go">前往處理 ›</span></button></li>`;
@@ -798,6 +803,9 @@ function renderAdminReminders() {
     + group('待綁定 LINE', unbound.map((item) => itemButton(
       `${escapeHtml(item.display_name ?? '（無顯示名稱）')}｜${formatDateTime(item.created_at)} 首次登錄`,
       'people', 'adminCard')))
+    + group('認證到期（30 天內／已過期）', recerts.map((item) => itemButton(
+      `${escapeHtml(item.employee_name)}｜${escapeHtml(item.station_name)} ${levelName(item.level)}｜${item.overdue ? `已過期 ${Math.abs(item.days_remaining)} 天` : `${item.days_remaining} 天後到期`}（${escapeHtml(item.recertify_due_on)}）`,
+      'certify', 'supervisorCard')))
     + group('生日／到職週年（未來 7 天）', celebrations.map((item) => {
       const key = `celebration:${item.employee_id}:${item.type}:${item.date}`;
       const label = item.type === 'birthday' ? '生日祝福' : '週年祝福';
@@ -1026,6 +1034,8 @@ function renderAll() {
   const isSupervisor = ['supervisor', 'admin'].includes(state.employee.role);
   $('supervisorCard').classList.toggle('hidden', !isSupervisor);
   $('bonusAdminCard').classList.toggle('hidden', !isSupervisor);
+  $('reconciliationCard').classList.toggle('hidden', !isSupervisor);
+  $('bringDailyChickenButton').classList.toggle('hidden', !isSupervisor);
   $('memberCard').classList.toggle('hidden', !isSupervisor);
   $('attendanceAdminCard').classList.toggle('hidden', !isSupervisor);
   $('payrollAdminCard').classList.toggle('hidden', !isSupervisor);
@@ -1071,6 +1081,7 @@ function renderAll() {
   renderSubmittedAssessments();
   renderAssessmentReview();
   renderBelonging();
+  renderReconciliation();
   renderTodayOverview();
   applyTab();
 }
@@ -1347,12 +1358,29 @@ function initDemo() {
     new_hires: [{ employee_id: 'demo-pt', display_name: '兼職小幫手（示範）', days: 5, is_me: false }],
     upcoming: [{ employee_id: 'demo-meiyao', display_name: '美瑤（示範）', type: 'birthday', date: taipeiToday(), days_until: 0 }],
   };
+  state.recertAlerts = [
+    { employee_id: 'demo-wu', employee_name: '吳耿誌（示範）', station_code: 'noodles', station_name: '麵台', level: 'l2', recertify_due_on: taipeiToday(), days_remaining: 12, overdue: false, is_me: true },
+    { employee_id: 'demo-meiyao', employee_name: '美瑤（示範）', station_code: 'drinks', station_name: '飲料台', level: 'l2', recertify_due_on: taipeiToday(), days_remaining: -3, overdue: true, is_me: false },
+  ];
+  state.reconciliation = {
+    month: monthDate(currentMonthValue()),
+    daily_chicken_total: 512, daily_chicken_days: 16,
+    daily_report_chicken_total: 510, daily_report_chicken_days: 16,
+    chicken_diff_daily_vs_report: 2,
+    missing_business_days: [], missing_business_day_count: 0,
+    bonus_status: null, bonus_chicken_count: null, bonus_chicken_diff_vs_daily: null,
+    bonus_gross_pool: null, bonus_allocated_total: null,
+    payroll_status: 'draft', payroll_item_count: 6,
+    payroll_gross_total: 210000, payroll_net_total: 205000,
+    payroll_bonus_total: 0, payroll_bonus_diff_vs_allocated: null,
+  };
   state.adminReminders = {
+    recertification_alerts: state.recertAlerts,
     celebrations_upcoming: state.celebrations.upcoming,
     pending_leaves: [{ id: 'demo-leave', employee_name: '美瑤（示範）', leave_date: new Date().toISOString().slice(0, 10), leave_type: 'personal', created_at: new Date().toISOString() }],
     submitted_assessments: [{ employee_id: 'demo-wife', employee_name: '老闆娘（示範）', submitted_at: new Date().toISOString() }],
     unbound_identities: [{ display_name: '新員工（示範）', created_at: new Date().toISOString() }],
-    total: 4,
+    total: 6,
   };
   state.activeTab = 'home';
   showOnly('app');
@@ -1627,6 +1655,9 @@ async function loadExpansionData() {
   if (!coverageError) state.teamCoverage = teamCoverage;
   const { data: celebrations, error: celebrationsError } = await supabase.rpc('get_celebrations');
   if (!celebrationsError) state.celebrations = celebrations;
+  // 認證到期（migration 027）：未執行時失敗吞掉。
+  const { data: recertAlerts, error: recertError } = await supabase.rpc('get_recertification_alerts');
+  if (!recertError) state.recertAlerts = recertAlerts ?? [];
 
   if (['supervisor', 'admin'].includes(state.employee.role)) {
     const { data: members, error: membersError } = await supabase.rpc('list_employees');
@@ -1653,6 +1684,10 @@ async function loadExpansionData() {
     if (!remindersError) state.adminReminders = reminders;
     const { data: submitted, error: submittedError } = await supabase.rpc('list_submitted_self_assessments');
     if (!submittedError) state.submittedAssessments = submitted ?? [];
+    // 月結對帳（migration 027）：月份跟獎金月份，失敗吞掉。
+    const { data: reconciliation, error: reconciliationError } = await supabase.rpc(
+      'get_month_reconciliation', { p_month: monthDate($('bonusMonth').value) });
+    if (!reconciliationError) state.reconciliation = reconciliation;
   }
 }
 
@@ -3097,6 +3132,56 @@ function taipeiToday() {
   }).format(new Date());
 }
 
+
+function renderReconciliation() {
+  const wrap = $('reconciliationBody');
+  if (!wrap) return;
+  const r = state.reconciliation;
+  if (!r) {
+    wrap.innerHTML = '<p class="small">尚未啟用：執行 migration 027 後即可月結對帳。</p>';
+    return;
+  }
+  const check = (ok, label, detail) =>
+    `<li class="recon-line ${ok ? 'recon-ok' : 'recon-diff'}">${ok ? '✓' : '⚠'} ${label}：${detail}</li>`;
+  const missing = r.missing_business_days ?? [];
+  wrap.innerHTML = `<ul class="recon-list">
+    ${check((r.chicken_diff_daily_vs_report ?? 0) === 0,
+      '每日雞量 vs 業績回報',
+      `每日上傳 ${r.daily_chicken_total} 支（${r.daily_chicken_days} 天）／回報 ${r.daily_report_chicken_total} 支（${r.daily_report_chicken_days} 天），差異 ${r.chicken_diff_daily_vs_report} 支`)}
+    ${check(missing.length === 0, '缺漏營業日',
+      missing.length ? `${missing.length} 天未上傳雞量：${missing.map(escapeHtml).join('、')}` : '無缺漏（已排除公休）')}
+    ${r.bonus_status
+      ? check(r.bonus_chicken_diff_vs_daily === 0, '獎金鎖定雞量',
+          `鎖定 ${r.bonus_chicken_count} 支 vs 每日總和 ${r.daily_chicken_total} 支，差異 ${r.bonus_chicken_diff_vs_daily} 支；獎金池 ${money(r.bonus_gross_pool)}、已分配 ${money(r.bonus_allocated_total)}`)
+      : '<li class="recon-line">○ 獎金尚未鎖定</li>'}
+    ${r.payroll_status
+      ? check(r.payroll_bonus_diff_vs_allocated == null || r.payroll_bonus_diff_vs_allocated === 0,
+          `薪資${r.payroll_status === 'locked' ? '已鎖定' : '草稿'}`,
+          `${r.payroll_item_count} 人，實發合計 ${money(r.payroll_net_total)}；薪資內獎金合計 ${money(r.payroll_bonus_total)}`
+          + (r.payroll_bonus_diff_vs_allocated == null ? '（獎金未鎖定，無法核對）'
+             : ` vs 獎金分配合計 ${money(r.bonus_allocated_total)}，差異 ${money(r.payroll_bonus_diff_vs_allocated)}`))
+      : '<li class="recon-line">○ 薪資尚未產生草稿</li>'}
+  </ul>`;
+}
+
+async function bringDailyChickenTotal() {
+  if (state.demo) {
+    $('chickenCount').value = state.reconciliation?.daily_chicken_total ?? state.monthlyGoal?.total ?? 0;
+    renderBonus();
+    setStatus('示範模式：已帶入每日上傳總和，仍可手動修改。', 'success');
+    return;
+  }
+  const { data, error } = await supabase.rpc('get_month_reconciliation', {
+    p_month: monthDate($('bonusMonth').value),
+  });
+  if (error) throw error;
+  state.reconciliation = data;
+  $('chickenCount').value = data.daily_chicken_total;
+  renderBonus();
+  renderReconciliation();
+  setStatus(`已帶入 ${$('bonusMonth').value} 每日上傳總和 ${data.daily_chicken_total} 支，仍可手動修改。`, 'success');
+}
+
 function renderBelonging() {
   renderCelebrations();
   renderGrowth();
@@ -3132,6 +3217,11 @@ function renderGrowth() {
   $('growthLine').textContent =
     `${days == null ? '到職日待補' : `在砂舟第 ${days + 1} 天`}・已認證 ${formal.independentStations} 站`
     + `（可教學 ${formal.teachingStations} 站）・正式積分 ${formal.totalPoints} 分・${nextText}`;
+  const myRecerts = (state.recertAlerts ?? []).filter((item) => item.is_me);
+  $('growthRecert').innerHTML = myRecerts.length
+    ? `<p class="recert-line">⏰ 認證到期提醒：${myRecerts.map((item) =>
+        `${escapeHtml(item.station_name)} ${levelName(item.level)} ${item.overdue ? `已過期 ${Math.abs(item.days_remaining)} 天` : `${item.days_remaining} 天後到期`}`).join('、')}。過期不會自動扣加給，請找主管安排複核；暫停需主管核定。</p>`
+    : '';
   const recognitions = state.growth?.recognitions ?? [];
   $('growthRecognitions').innerHTML = recognitions.length
     ? `<h3>主管的肯定</h3>${recognitions.map((item) => `
@@ -3234,6 +3324,8 @@ function renderTeamCoverage() {
 function bindBelongingEvents() {
   $('postGratitudeButton').addEventListener('click', () =>
     postGratitude().catch((error) => setStatus(error.message, 'error')));
+  $('bringDailyChickenButton').addEventListener('click', () =>
+    bringDailyChickenTotal().catch((error) => setStatus(error.message, 'error')));
 }
 
 async function init() {

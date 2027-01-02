@@ -472,3 +472,10 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
   flex: 0 0 auto; padding: 8px 14px; min-height: 40px;
   font-size: 14px; white-space: nowrap;
 }
+
+/* 認證到期提醒＋月結對帳（migration 027） */
+.recert-line { background: #fff7e6; border: 1px solid #e8c87a; border-radius: 10px; padding: 8px 10px; overflow-wrap: anywhere; }
+.recon-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.recon-line { border-radius: 10px; padding: 8px 10px; overflow-wrap: anywhere; background: var(--surface-2); }
+.recon-ok { border: 1px solid #9fc49f; }
+.recon-diff { border: 1px solid #d98a8a; background: #fdf0f0; color: #8c2b2b; font-weight: 600; }

@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://tjbgtwbejijdfahxfupl.supabase.co wss://tjbgtwbejijdfahxfupl.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://access.line.me">
   <title>砂舟夥伴系統</title>
-  <link rel="stylesheet" href="styles.css?v=20270102g">
-  <script src="config.js?v=20270102g"></script>
+  <link rel="stylesheet" href="styles.css?v=20270102h">
+  <script src="config.js?v=20270102h"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -109,6 +109,7 @@
           <span id="growthStageBadge" class="badge neutral">—</span>
         </div>
         <p id="growthLine" class="growth-line">—</p>
+        <div id="growthRecert"></div>
         <div id="growthRecognitions"></div>
         <div id="growthCertifications"></div>
       </section>
@@ -358,6 +359,7 @@
           <label class="field">
             <span>每月雞量（支）</span>
             <input id="chickenCount" type="number" min="0" step="1" value="740">
+            <button id="bringDailyChickenButton" class="secondary-button hidden" type="button">帶入每日上傳總和</button>
           </label>
           <label class="field">
             <span>品質與信譽分數</span>
@@ -732,6 +734,17 @@
         <p class="small">「無紀錄」為截至今日的應出勤日估算，已排除固定公休與額外公休日，且無出勤、無核准請假才計入；輪休排班開啟後再改以個人排班計算。</p>
       </section>
 
+      <section id="reconciliationCard" class="card hidden" data-admin-group="money">
+        <div class="section-head">
+          <div>
+            <h2>月結對帳</h2>
+            <p>核對每日雞量、業績回報、獎金鎖定與薪資草稿是否一致；月份跟上方獎金月份相同。差異會標紅。</p>
+          </div>
+          <span class="badge">主管／管理員</span>
+        </div>
+        <div id="reconciliationBody"></div>
+      </section>
+
       <section id="payrollAdminCard" class="card hidden" data-admin-group="money">
         <div class="section-head">
           <div>
@@ -795,6 +808,6 @@
       <p>正式積分以主管評鑑與認證為準；獎金以每月鎖定結算為準。</p>
     </footer>
   </main>
-  <script type="module" src="app.js?v=20270102g"></script>
+  <script type="module" src="app.js?v=20270102h"></script>
 </body>
 </html>
