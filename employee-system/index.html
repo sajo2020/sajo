@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://tjbgtwbejijdfahxfupl.supabase.co wss://tjbgtwbejijdfahxfupl.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://access.line.me">
   <title>砂舟夥伴系統</title>
-  <link rel="stylesheet" href="styles.css?v=20270102d">
-  <script src="config.js?v=20270102d"></script>
+  <link rel="stylesheet" href="styles.css?v=20270102e">
+  <script src="config.js?v=20270102e"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -461,8 +461,12 @@
         </div>
         <p id="loginActivityStatus" class="small"></p>
         <div id="loginActivityTable" class="table-wrap"></div>
-        <h3>最近登入事件</h3>
-        <div id="loginEventsTable" class="table-wrap"></div>
+        <div class="login-events-head">
+          <h3>最近登入事件</h3>
+          <button id="loginEventsToggleButton" type="button" class="ghost-button login-events-toggle"
+            aria-expanded="false" aria-controls="loginEventsTable">展開最近登入事件</button>
+        </div>
+        <div id="loginEventsTable" class="table-wrap hidden"></div>
       </section>
 
       <section id="chickenCountCard" class="card hidden" data-admin-group="today">
@@ -791,6 +795,6 @@
       <p>正式積分以主管評鑑與認證為準；獎金以每月鎖定結算為準。</p>
     </footer>
   </main>
-  <script type="module" src="app.js?v=20270102d"></script>
+  <script type="module" src="app.js?v=20270102e"></script>
 </body>
 </html>

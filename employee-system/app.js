@@ -14,8 +14,8 @@ import {
   assessmentAdjustments,
   adjustmentSummaryText,
   levelShortName,
-} from './calculations.js?v=20270102d';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270102d';
+} from './calculations.js?v=20270102e';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270102e';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -60,6 +60,7 @@ const state = {
   checklistKind: 'opening',
   dailyReports: null,
   loginActivity: null,
+  loginEventsExpanded: false,
   myLeave: null,
   leaveRequests: null,
   appraisal: null,
@@ -2302,6 +2303,10 @@ async function handleClock(kind) {
 }
 
 function bindExpansionEvents() {
+  $('loginEventsToggleButton').addEventListener('click', () => {
+    state.loginEventsExpanded = !state.loginEventsExpanded;
+    renderLoginActivity();
+  });
   $('clockInButton').addEventListener('click', () =>
     handleClock('in').catch((error) => { $('clockResult').textContent = error.message; setStatus(error.message, 'error'); }));
   $('clockOutButton').addEventListener('click', () =>
@@ -2726,6 +2731,8 @@ function renderLoginActivity() {
     $('loginActivityStatus').textContent = '尚未啟用：執行 migration 006 後即可追蹤員工登入時間與次數。';
     $('loginActivityTable').innerHTML = '';
     $('loginEventsTable').innerHTML = '';
+    $('loginEventsTable').classList.add('hidden');
+    $('loginEventsToggleButton').classList.add('hidden');
     return;
   }
   const employees = data.employees ?? [];
@@ -2734,11 +2741,10 @@ function renderLoginActivity() {
     `今日全員共登入 ${todayTotal} 次；次數以每次開啟系統並完成登入計算，5 分鐘內重複開啟不重複計。`;
   $('loginActivityTable').innerHTML = employees.length ? `
     <table>
-      <thead><tr><th>員工</th><th>角色</th><th>最後登入</th><th>今日</th><th>本月</th><th>累計</th></tr></thead>
+      <thead><tr><th>員工</th><th>最後登入</th><th>今日</th><th>本月</th><th>累計</th></tr></thead>
       <tbody>${employees.map((row) => `
         <tr>
           <td>${escapeHtml(row.display_name)}${row.active === false ? '（已停用）' : ''}</td>
-          <td>${roleLabel(row.role)}</td>
           <td>${row.last_login_at ? formatDateTime(row.last_login_at) : '從未登入'}</td>
           <td>${row.today_count ?? 0}</td>
           <td>${row.month_count ?? 0}</td>
@@ -2746,7 +2752,14 @@ function renderLoginActivity() {
         </tr>`).join('')}</tbody>
     </table>` : '<p class="small">尚無員工資料。</p>';
   const events = data.recent_events ?? [];
-  $('loginEventsTable').innerHTML = events.length ? `
+  const toggle = $('loginEventsToggleButton');
+  toggle.classList.remove('hidden');
+  toggle.textContent = state.loginEventsExpanded
+    ? '收合最近登入事件'
+    : `展開最近登入事件（最近 ${events.length} 筆）`;
+  toggle.setAttribute('aria-expanded', String(state.loginEventsExpanded));
+  $('loginEventsTable').classList.toggle('hidden', !state.loginEventsExpanded);
+  $('loginEventsTable').innerHTML = !state.loginEventsExpanded ? '' : events.length ? `
     <table>
       <thead><tr><th>員工</th><th>登入時間</th></tr></thead>
       <tbody>${events.map((event) => `

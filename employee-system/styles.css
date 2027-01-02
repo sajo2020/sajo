@@ -461,3 +461,14 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
   .reminder-recognition-button { padding: 10px 12px; }
   .recognition-composer { padding: 10px; }
 }
+
+/* 登入紀錄：摘要常駐、最近事件預設收合可展開 */
+.login-events-head {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 10px; flex-wrap: wrap; margin-top: 14px;
+}
+.login-events-head h3 { margin: 0; }
+.login-events-toggle {
+  flex: 0 0 auto; padding: 8px 14px; min-height: 40px;
+  font-size: 14px; white-space: nowrap;
+}
