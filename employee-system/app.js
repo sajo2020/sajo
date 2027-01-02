@@ -14,8 +14,8 @@ import {
   assessmentAdjustments,
   adjustmentSummaryText,
   levelShortName,
-} from './calculations.js?v=20270102c';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270102c';
+} from './calculations.js?v=20270102d';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270102d';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -75,6 +75,7 @@ const state = {
   growth: null,
   teamCoverage: null,
   celebrations: null,
+  recognitionComposer: null,
 };
 
 const demoEmployees = [
@@ -595,6 +596,116 @@ function goAdminCard(group, cardId) {
   }, 80);
 }
 
+
+// ---------- 主管送祝福／肯定訊息（send_recognition，migration 023） ----------
+// 就地輸入框共用於管理提醒（生日／週年）與人事成員清單；
+// 草稿存在 state，重繪（renderAll）不會遺失輸入中內容。
+function recognitionComposerHtml(key) {
+  const composer = state.recognitionComposer;
+  if (!composer || composer.key !== key) return '';
+  return `
+    <div class="recognition-composer">
+      <label class="field">
+        <span>送給 ${escapeHtml(composer.employeeName)} 的${escapeHtml(composer.label)}</span>
+        <textarea data-recognition-message rows="3" maxlength="300"
+          placeholder="寫一句想對他說的話…">${escapeHtml(composer.message)}</textarea>
+      </label>
+      <div class="recognition-actions">
+        <button type="button" class="primary-button" data-recognition-send
+          ${composer.sending ? 'disabled' : ''}>${composer.sending ? '送出中…' : '送出'}</button>
+        <button type="button" class="ghost-button" data-recognition-cancel
+          ${composer.sending ? 'disabled' : ''}>取消</button>
+        <span class="small">最多 300 字；送出後員工在首頁「主管的肯定」看得到。</span>
+      </div>
+    </div>`;
+}
+
+function bindRecognitionControls(container) {
+  if (!container) return;
+  container.querySelectorAll('[data-open-recognition]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const key = button.dataset.openRecognition;
+      if (state.recognitionComposer?.key === key) {
+        state.recognitionComposer = null;
+      } else {
+        state.recognitionComposer = {
+          key,
+          employeeId: button.dataset.employeeId,
+          employeeName: button.dataset.employeeName,
+          label: button.dataset.recognitionLabel,
+          message: button.dataset.recognitionTemplate ?? '',
+          sending: false,
+        };
+      }
+      renderAdminReminders();
+      renderMembers();
+      const textarea = document.querySelector('[data-recognition-message]');
+      if (textarea) {
+        textarea.focus();
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+      }
+    });
+  });
+  const textarea = container.querySelector('[data-recognition-message]');
+  if (textarea) {
+    textarea.addEventListener('input', () => {
+      if (state.recognitionComposer) state.recognitionComposer.message = textarea.value;
+    });
+  }
+  container.querySelector('[data-recognition-cancel]')?.addEventListener('click', () => {
+    state.recognitionComposer = null;
+    renderAdminReminders();
+    renderMembers();
+  });
+  container.querySelector('[data-recognition-send]')?.addEventListener('click', () => {
+    sendRecognition().catch((error) => setStatus(error.message, 'error'));
+  });
+}
+
+async function sendRecognition() {
+  const composer = state.recognitionComposer;
+  if (!composer || composer.sending) return;
+  const message = composer.message.trim();
+  if (!message) {
+    setStatus('請先寫下想說的話。', 'error');
+    document.querySelector('[data-recognition-message]')?.focus();
+    return;
+  }
+  if (message.length > 300) {
+    setStatus('訊息最多 300 字，請縮短一點。', 'error');
+    return;
+  }
+  composer.sending = true;
+  renderAdminReminders();
+  renderMembers();
+  try {
+    if (state.demo) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      state.recognitionComposer = null;
+      renderAdminReminders();
+      renderMembers();
+      setStatus(`示範模式：已模擬送給 ${composer.employeeName}，正式版會出現在他的首頁「主管的肯定」。`, 'success');
+      return;
+    }
+    const { error } = await supabase.rpc('send_recognition', {
+      p_employee_id: composer.employeeId,
+      p_message: message,
+      p_kind: 'supervisor',
+    });
+    if (error) throw error;
+    state.recognitionComposer = null;
+    renderAdminReminders();
+    renderMembers();
+    setStatus(`已送給 ${composer.employeeName}，他登入後在首頁「主管的肯定」看得到。`, 'success');
+  } catch (error) {
+    // 失敗不假裝成功：保留輸入框與草稿，讓主管改完再送。
+    composer.sending = false;
+    renderAdminReminders();
+    renderMembers();
+    throw error;
+  }
+}
+
 function renderAdminReminders() {
   const isSupervisor = ['supervisor', 'admin'].includes(state.employee?.role);
   const reminders = state.adminReminders;
@@ -646,13 +757,33 @@ function renderAdminReminders() {
     + group('待綁定 LINE', unbound.map((item) => itemButton(
       `${escapeHtml(item.display_name ?? '（無顯示名稱）')}｜${formatDateTime(item.created_at)} 首次登錄`,
       'people', 'adminCard')))
-    + group('生日／到職週年（未來 7 天）', celebrations.map((item) => itemButton(
-      `${escapeHtml(item.display_name)}｜${item.type === 'birthday' ? '生日' : `到職 ${item.years} 週年`}｜${escapeHtml(item.date)}${item.days_until === 0 ? '（今天）' : `（${item.days_until} 天後）`}`,
-      'people', 'memberCard')));
+    + group('生日／到職週年（未來 7 天）', celebrations.map((item) => {
+      const key = `celebration:${item.employee_id}:${item.type}:${item.date}`;
+      const label = item.type === 'birthday' ? '生日祝福' : '週年祝福';
+      const template = item.type === 'birthday'
+        ? '生日快樂！謝謝你和砂舟一起努力，今年也一起把每一餐做好。'
+        : `到職 ${item.years} 週年快樂！謝謝你一路和砂舟同行，今年也一起把每一餐做好。`;
+      return `<li class="reminder-celebration">
+        <div class="reminder-celebration-row">
+          <button type="button" class="reminder-item" data-reminder-group="people" data-reminder-card="memberCard">
+            <span>${escapeHtml(item.display_name)}｜${item.type === 'birthday' ? '生日' : `到職 ${item.years} 週年`}｜${escapeHtml(item.date)}${item.days_until === 0 ? '（今天）' : `（${item.days_until} 天後）`}</span>
+            <span class="reminder-go">前往人事 ›</span>
+          </button>
+          <button type="button" class="secondary-button reminder-recognition-button"
+            data-open-recognition="${escapeHtml(key)}"
+            data-employee-id="${escapeHtml(item.employee_id)}"
+            data-employee-name="${escapeHtml(item.display_name)}"
+            data-recognition-label="${escapeHtml(label)}"
+            data-recognition-template="${escapeHtml(template)}">送祝福</button>
+        </div>
+        ${recognitionComposerHtml(key)}
+      </li>`;
+    }));
   document.querySelectorAll('[data-reminder-card]').forEach((button) => {
     button.addEventListener('click', () =>
       goAdminCard(button.dataset.reminderGroup, button.dataset.reminderCard));
   });
+  bindRecognitionControls($('adminReminderList'));
 }
 
 function renderAssessmentReview() {
@@ -1478,10 +1609,15 @@ async function loadExpansionData() {
 function renderMembers() {
   const members = state.members.length ? state.members : state.employees;
   const isAdmin = state.employee?.role === 'admin';
+  const isSupervisor = ['supervisor', 'admin'].includes(state.employee?.role);
   $('memberTable').innerHTML = `
     <table>
-      <thead><tr><th>姓名</th><th>角色</th><th>正職／兼職</th><th>到職日</th><th>生日</th><th>電話</th><th>LINE 綁定</th><th>狀態</th>${isAdmin ? '<th>操作</th>' : ''}</tr></thead>
-      <tbody>${members.map((member) => `
+      <thead><tr><th>姓名</th><th>角色</th><th>正職／兼職</th><th>到職日</th><th>生日</th><th>電話</th><th>LINE 綁定</th><th>狀態</th>${isSupervisor ? '<th>操作</th>' : ''}</tr></thead>
+      <tbody>${members.map((member) => {
+        const key = `member:${member.id}`;
+        const canRecognize = isSupervisor && member.active !== false
+          && member.id !== state.employee?.id;
+        return `
         <tr>
           <td>${escapeHtml(member.display_name)}</td>
           <td>${roleLabel(member.role)}</td>
@@ -1491,12 +1627,22 @@ function renderMembers() {
           <td>${member.phone ? `<a href="tel:${escapeHtml(member.phone)}">${escapeHtml(member.phone)}</a>` : '—'}</td>
           <td>${(member.bound ?? member.auth_user_id) ? '已綁定' : '未綁定'}</td>
           <td>${member.active === false ? '已停用' : '啟用中'}</td>
-          ${isAdmin ? `<td><div class="row-actions">
-            <button type="button" data-edit-member="${member.id}">編輯</button>
-            <button type="button" data-toggle-member="${member.id}" data-active="${member.active === false}">${member.active === false ? '啟用' : '停用'}</button>
+          ${isSupervisor ? `<td><div class="row-actions">
+            ${canRecognize ? `<button type="button"
+              data-open-recognition="${escapeHtml(key)}"
+              data-employee-id="${escapeHtml(member.id)}"
+              data-employee-name="${escapeHtml(member.display_name)}"
+              data-recognition-label="肯定訊息"
+              data-recognition-template="謝謝你把工作做得這麼用心，有你在團隊很安心。">送肯定</button>` : ''}
+            ${isAdmin ? `<button type="button" data-edit-member="${member.id}">編輯</button>
+            <button type="button" data-toggle-member="${member.id}" data-active="${member.active === false}">${member.active === false ? '啟用' : '停用'}</button>` : ''}
           </div></td>` : ''}
-        </tr>`).join('')}</tbody>
+        </tr>
+        ${state.recognitionComposer?.key === key
+          ? `<tr><td colspan="9">${recognitionComposerHtml(key)}</td></tr>` : ''}`;
+      }).join('')}</tbody>
     </table>`;
+  bindRecognitionControls($('memberTable'));
 
   document.querySelectorAll('[data-edit-member]').forEach((button) => {
     button.addEventListener('click', () => {

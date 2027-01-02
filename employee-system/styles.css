@@ -438,3 +438,26 @@ footer { color: var(--muted); text-align: center; font-size: 13px; margin-top: 2
 }
 .coverage-chip.covered { background: #e7f2e2; border-color: #9db98a; }
 .coverage-chip.needs-backup { background: #fdf0e3; border-color: var(--gold); }
+
+/* 主管送祝福／肯定訊息：就地輸入框，手機不溢出 */
+.reminder-celebration { display: grid; gap: 8px; min-width: 0; }
+.reminder-celebration-row { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+.reminder-celebration-row .reminder-item { flex: 1 1 auto; min-width: 0; }
+.reminder-celebration-row .reminder-item span:first-child { overflow-wrap: anywhere; }
+.reminder-recognition-button {
+  flex: 0 0 auto; padding: 10px 14px; min-height: 48px; white-space: nowrap;
+}
+.recognition-composer {
+  display: grid; gap: 10px; min-width: 0;
+  border: 1px solid var(--gold); border-radius: 12px;
+  background: #fffdf8; padding: 12px;
+}
+.recognition-composer textarea { width: 100%; min-width: 0; }
+.recognition-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.recognition-actions .primary-button,
+.recognition-actions .ghost-button { padding: 9px 18px; min-height: 44px; }
+.recognition-actions .small { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .reminder-recognition-button { padding: 10px 12px; }
+  .recognition-composer { padding: 10px; }
+}
