@@ -14,8 +14,8 @@ import {
   assessmentAdjustments,
   adjustmentSummaryText,
   levelShortName,
-} from './calculations.js?v=20270102b';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270102b';
+} from './calculations.js?v=20270102c';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270102c';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -3019,7 +3019,7 @@ function renderTeamCoverage() {
         ${escapeHtml(item.stationName)} ${item.coveredCount} 人${item.needsBackup ? '・待補備援' : ''}
       </span>`).join('')}</div>
     ${summary.backupGaps.length
-      ? `<p class="small">團隊待補備援：${summary.backupGaps.map(escapeHtml).join('、')}——一起把每一站都補到至少兩個人能獨立作業。</p>`
+      ? `<p class="small">團隊待補備援：${summary.backupGaps.map(escapeHtml).join('、')}——一起把每一站都補到至少三個人能獨立作業。</p>`
       : '<p class="small">每一站都有備援，休假也能安心交給夥伴。</p>'}`;
 }
 

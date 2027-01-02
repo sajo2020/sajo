@@ -450,12 +450,12 @@ export function coverageSummary(coverageRows = []) {
       stationType: station.type,
       coveredCount,
       teachingCount,
-      needsBackup: coveredCount < 2,
+      needsBackup: coveredCount < 3,
     };
   });
   return {
     stations,
-    coveredStations: stations.filter((item) => item.coveredCount >= 2).length,
+    coveredStations: stations.filter((item) => item.coveredCount >= 3).length,
     backupGaps: stations.filter((item) => item.needsBackup).map((item) => item.stationName),
   };
 }
