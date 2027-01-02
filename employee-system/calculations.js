@@ -459,3 +459,28 @@ export function coverageSummary(coverageRows = []) {
     backupGaps: stations.filter((item) => item.needsBackup).map((item) => item.stationName),
   };
 }
+
+// 自評審核主管調整：比較員工自評與主管核定階級，只回有差異的站位。
+export function levelShortName(code) {
+  return { not_exposed: '未接觸', l0: 'L0', l1: 'L1', l2: 'L2' }[code] ?? code;
+}
+
+export function assessmentAdjustments(selfLevels, adjustedLevels) {
+  return STATIONS.flatMap((station) => {
+    const fromLevel = selfLevels?.[station.code] ?? 'not_exposed';
+    const toLevel = adjustedLevels?.[station.code] ?? fromLevel;
+    return toLevel === fromLevel ? [] : [{
+      stationCode: station.code,
+      stationName: station.name,
+      fromLevel,
+      toLevel,
+    }];
+  });
+}
+
+export function adjustmentSummaryText(adjustments) {
+  if (!adjustments?.length) return '';
+  return `主管調整：${adjustments.map((item) =>
+    `${item.stationName} 自評${levelShortName(item.fromLevel)}→核定${levelShortName(item.toLevel)}`
+  ).join('；')}`;
+}

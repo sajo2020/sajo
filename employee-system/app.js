@@ -11,8 +11,11 @@ import {
   stageProgress,
   tenureDays,
   coverageSummary,
-} from './calculations.js?v=20270102a';
-import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270102a';
+  assessmentAdjustments,
+  adjustmentSummaryText,
+  levelShortName,
+} from './calculations.js?v=20270102b';
+import { buildLineAuthorizeUrl, pkceChallenge, randomToken } from './line-auth.js?v=20270102b';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -668,6 +671,14 @@ function renderAssessmentReview() {
   }
 }
 
+function collectReviewLevels(employeeId) {
+  const levels = {};
+  document.querySelectorAll(`[data-review-level="${employeeId}"]`).forEach((select) => {
+    levels[select.dataset.station] = select.value;
+  });
+  return levels;
+}
+
 async function reviewAssessment(employeeId, decision) {
   const textarea = document.querySelector(`[data-review-message="${employeeId}"]`);
   const message = textarea?.value.trim() ?? '';
@@ -676,11 +687,18 @@ async function reviewAssessment(employeeId, decision) {
     textarea?.focus();
     return;
   }
+  const item = state.submittedAssessments.find((entry) => entry.employee_id === employeeId);
+  const adjustedLevels = collectReviewLevels(employeeId);
+  const adjustments = decision === 'approved'
+    ? assessmentAdjustments(item?.items, adjustedLevels) : [];
+  const summary = adjustmentSummaryText(adjustments);
   if (state.demo) {
-    const item = state.submittedAssessments.find((entry) => entry.employee_id === employeeId);
     if (item) {
       item.review_decision = decision;
-      item.review_message = message || null;
+      item.review_message = [message, summary].filter(Boolean).join('\n') || null;
+      item.adjusted_items = adjustments.length
+        ? Object.fromEntries(adjustments.map((adj) => [adj.stationCode, adj.toLevel]))
+        : null;
       item.reviewed_at = new Date().toISOString();
       item.reviewer_name = state.employee.display_name;
     }
@@ -691,34 +709,70 @@ async function reviewAssessment(employeeId, decision) {
       state.adminReminders.total -= before - state.adminReminders.submitted_assessments.length;
     }
     renderAll();
-    setStatus(decision === 'approved' ? '示範模式：已模擬核可並回覆員工。' : '示範模式：已模擬退件並回覆員工。', 'success');
+    setStatus(decision === 'approved'
+      ? `示範模式：已模擬核可${summary ? `（${summary}）` : ''}並回覆員工。`
+      : '示範模式：已模擬退件並回覆員工。', 'success');
     return;
   }
   const applyFormal = document.querySelector(`[data-review-apply="${employeeId}"]`)?.checked ?? true;
-  const { data, error } = await supabase.rpc('review_self_assessment', {
+  const adjustedPayload = adjustments.length
+    ? Object.fromEntries(adjustments.map((adj) => [adj.stationCode, adj.toLevel]))
+    : null;
+  let { data, error } = await supabase.rpc('review_self_assessment', {
     p_employee_id: employeeId,
     p_decision: decision,
     p_message: message || null,
     p_apply_formal: applyFormal,
+    p_adjusted_levels: adjustedPayload,
   });
+  if (error && (error.code === 'PGRST202'
+      || /review_self_assessment|schema cache/i.test(error.message ?? ''))) {
+    // migration 024 未執行：有調整就擋下，不假裝調整已生效；無調整退回舊簽名。
+    if (adjustments.length) {
+      throw new Error('主管調整尚未生效：系統尚未完成資料庫更新（migration 024），請先執行更新後再核可，或取消調整照自評核可。');
+    }
+    ({ data, error } = await supabase.rpc('review_self_assessment', {
+      p_employee_id: employeeId,
+      p_decision: decision,
+      p_message: message || null,
+      p_apply_formal: applyFormal,
+    }));
+  }
   if (error) throw error;
   state.submittedAssessments = data ?? [];
   const { data: reminders, error: remindersError } = await supabase.rpc('get_admin_reminders');
   if (!remindersError) state.adminReminders = reminders;
   renderAll();
-  setStatus(decision === 'approved' ? '已核可並同步正式等級，員工重新整理後級別與積分會更新。' : '已退件，員工在自評分頁看得到補強說明。', 'success');
+  setStatus(decision === 'approved'
+    ? `已核可${applyFormal ? '並同步正式等級' : ''}${summary ? `（${summary}）` : ''}，員工在首頁與自評分頁看得到回覆。`
+    : '已退件，員工在自評分頁看得到補強說明。', 'success');
 }
 
 function renderSubmittedAssessments() {
   const list = state.submittedAssessments ?? [];
-  // 保留主管正在輸入的回覆文字，避免重繪時被洗掉。
+  // 保留主管正在輸入的回覆、調整階級與同步勾選，避免重繪時被洗掉。
   const drafts = {};
   document.querySelectorAll('[data-review-message]').forEach((textarea) => {
     drafts[textarea.dataset.reviewMessage] = textarea.value;
   });
+  const levelDrafts = {};
+  document.querySelectorAll('[data-review-level]').forEach((select) => {
+    (levelDrafts[select.dataset.reviewLevel] ??= {})[select.dataset.station] = select.value;
+  });
+  const applyDrafts = {};
+  document.querySelectorAll('[data-review-apply]').forEach((checkbox) => {
+    applyDrafts[checkbox.dataset.reviewApply] = checkbox.checked;
+  });
   $('submittedAssessmentsList').innerHTML = list.length ? list.map((item) => {
     const reviewed = Boolean(item.review_decision);
     const approved = item.review_decision === 'approved';
+    const currentLevels = Object.fromEntries(STATIONS.map((station) => [
+      station.code,
+      levelDrafts[item.employee_id]?.[station.code]
+        ?? item.adjusted_items?.[station.code]
+        ?? item.items?.[station.code] ?? 'not_exposed',
+    ]));
+    const summary = adjustmentSummaryText(assessmentAdjustments(item.items, currentLevels));
     return `
     <article class="submitted-assessment">
       <h3>${escapeHtml(item.employee_name)}
@@ -727,19 +781,34 @@ function renderSubmittedAssessments() {
           : '<span class="badge neutral">待審核</span>'}
       </h3>
       <p class="small">送出時間：${formatDateTime(item.submitted_at)}${item.note ? `｜備註：${escapeHtml(item.note)}` : ''}</p>
-      <ul>${STATIONS.map((station) =>
-        `<li>${escapeHtml(station.name)}：${escapeHtml(levelName(item.items?.[station.code] ?? 'not_exposed'))}</li>`).join('')}
-      </ul>
+      <p class="small">各站階級預填員工自評；不同意可直接調整後核可，調整摘要會附在回覆讓員工看懂。</p>
+      <div class="review-level-grid">${STATIONS.map((station) => {
+        const selfLevel = item.items?.[station.code] ?? 'not_exposed';
+        const current = currentLevels[station.code];
+        const adjusted = current !== selfLevel;
+        return `
+        <label class="review-level-row${adjusted ? ' adjusted' : ''}">
+          <span class="review-level-name">${escapeHtml(station.name)}</span>
+          <select data-review-level="${escapeHtml(item.employee_id)}" data-station="${station.code}"
+            data-self-level="${selfLevel}" aria-label="${escapeHtml(station.name)}核定階級">
+            ${LEVELS.map((level) =>
+              `<option value="${level.code}"${level.code === current ? ' selected' : ''}>${escapeHtml(level.name)}</option>`).join('')}
+          </select>
+          <span class="review-adjust-tag" data-adjust-tag="${station.code}"${adjusted ? '' : ' hidden'}>主管調整（自評 ${levelShortName(selfLevel)}）</span>
+        </label>`;
+      }).join('')}
+      </div>
+      <p class="small review-adjust-summary" data-review-summary="${escapeHtml(item.employee_id)}"${summary ? '' : ' hidden'}>${escapeHtml(summary)}</p>
       ${reviewed ? `<p class="small">審核回覆：${escapeHtml(item.reviewer_name ?? '主管')}｜${formatDateTime(item.reviewed_at)}${item.review_message ? `｜${escapeHtml(item.review_message)}` : ''}</p>` : ''}
       <div class="assessment-review-form">
         <label class="field">
           <span>${reviewed ? '重新審核回覆（改判時填寫）' : '審核回覆訊息'}</span>
           <textarea rows="2" data-review-message="${escapeHtml(item.employee_id)}"
-            placeholder="核可原因，或退件需補強之處（退件必填）">${escapeHtml(drafts[item.employee_id] ?? '')}</textarea>
+            placeholder="核可原因，或退件需補強之處（退件必填；調整摘要會自動附上）">${escapeHtml(drafts[item.employee_id] ?? '')}</textarea>
         </label>
         <label class="check-row">
-          <input type="checkbox" data-review-apply="${escapeHtml(item.employee_id)}" checked>
-          <span>核可時同步核定為正式等級（本月生效，級別／積分／加給立即連動）</span>
+          <input type="checkbox" data-review-apply="${escapeHtml(item.employee_id)}"${applyDrafts[item.employee_id] === false ? '' : ' checked'}>
+          <span>核可時同步核定為正式等級（本月生效，級別／積分／加給立即連動；有調整時以調整後階級為準）</span>
         </label>
         <div class="button-row">
           <button type="button" class="primary-button" data-review-decision="approved" data-review-employee="${escapeHtml(item.employee_id)}">核可</button>
@@ -749,6 +818,24 @@ function renderSubmittedAssessments() {
     </article>`;
   }).join('')
     : '<p class="small">目前沒有員工送出自評。員工在「自評」分頁送出後，會出現在這裡並在首頁提醒。</p>';
+  document.querySelectorAll('[data-review-level]').forEach((select) => {
+    select.addEventListener('change', () => {
+      const employeeId = select.dataset.reviewLevel;
+      const item = list.find((entry) => entry.employee_id === employeeId);
+      const row = select.closest('.review-level-row');
+      const adjusted = select.value !== select.dataset.selfLevel;
+      row?.classList.toggle('adjusted', adjusted);
+      const tag = row?.querySelector('[data-adjust-tag]');
+      if (tag) tag.hidden = !adjusted;
+      const summaryEl = document.querySelector(`[data-review-summary="${employeeId}"]`);
+      if (summaryEl) {
+        const text = adjustmentSummaryText(
+          assessmentAdjustments(item?.items, collectReviewLevels(employeeId)));
+        summaryEl.textContent = text;
+        summaryEl.hidden = !text;
+      }
+    });
+  });
   document.querySelectorAll('[data-review-decision]').forEach((button) => {
     button.addEventListener('click', () =>
       reviewAssessment(button.dataset.reviewEmployee, button.dataset.reviewDecision)
