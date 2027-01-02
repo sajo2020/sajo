@@ -43,7 +43,26 @@
 .row{display:flex;justify-content:space-between;padding:5px 0;font-size:16px}
 .checkout{width:100%;padding:17px;border:0;border-radius:8px;background:#e85d1f;color:#fff;font-size:19px;font-weight:800;cursor:pointer;margin-top:8px}
 .cash{display:flex;gap:6px;margin-top:8px}.cash button{flex:1;padding:10px;border:1px solid #ccc;background:#fff;border-radius:6px}
-@media(max-width:900px){.cats{width:104px}.right{width:270px}.side{width:76px}}
+@media(max-width:1100px){.cats{width:118px}.right{width:290px}.side{width:84px}.items{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+@media(max-width:860px){
+ .app{flex-direction:column;height:auto;min-height:100vh}
+ .side{width:100%;flex-direction:row;align-items:center;overflow-x:auto}
+ .side .clock{border:0;padding:8px 10px;white-space:nowrap}
+ .side button{padding:12px 14px;white-space:nowrap}
+ .side .sp{display:none}.side .small{white-space:nowrap}
+ .cats{width:100%;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid #ddd}
+ .cats h3{display:none}.cats #cats{display:flex}
+ .cats button{white-space:nowrap;width:auto;padding:13px 16px}
+ .center{min-height:0}.items{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));max-height:46vh}
+ .pad{min-height:0}
+ .right{width:100%;border-left:0;border-top:2px solid #ddd}
+ .lines{max-height:40vh}
+}
+@media(max-width:480px){
+ .items{grid-template-columns:repeat(2,1fr)}
+ .padgrid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+ .opt{padding:13px 6px;font-size:15px}
+}
 </style></head><body>
 <div class="app">
  <nav class="side">
