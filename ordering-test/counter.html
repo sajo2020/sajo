@@ -68,6 +68,24 @@
  .right{min-width:178px;width:38%}
  .topbar span:nth-child(2),.topbar span:nth-child(3){display:none}
 }
+/* 9.7 吋平板橫式（約 1024×768）最佳化 */
+@media(min-width:900px) and (max-width:1180px){
+ .side{width:82px}.cats{width:122px}.right{width:292px}
+ .items{grid-template-columns:repeat(3,1fr)}
+ .item{min-height:84px;font-size:16px;padding:12px}
+ .pad{min-height:176px;padding:10px}
+ .opt{padding:13px 6px;font-size:15px}
+ .addbtn{padding:14px}
+ .lines{font-size:15px}
+}
+@media(max-height:800px) and (min-width:861px){
+ .side button{padding:15px 4px}
+ .cats button{padding:13px 14px}
+ .item{min-height:80px}
+ .pad{min-height:168px}
+ .rtools button{padding:9px 2px}
+ .checkout{padding:14px}
+}
 </style></head><body>
 <div class="app">
  <nav class="side">
