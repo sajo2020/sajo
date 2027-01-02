@@ -14,11 +14,11 @@ import {
   assessmentAdjustments,
   adjustmentSummaryText,
   levelShortName,
-} from './calculations.js?v=20270102f';
+} from './calculations.js?v=20270102g';
 import {
   buildLineAuthorizeUrl, pkceChallenge, randomToken,
   saveLineAuthPending, loadLineAuthPending, clearLineAuthPending,
-} from './line-auth.js?v=20270102f';
+} from './line-auth.js?v=20270102g';
 
 const $ = (id) => document.getElementById(id);
 const money = (value) => `$${Math.round(Number(value) || 0).toLocaleString('zh-TW')}`;
@@ -601,7 +601,9 @@ function goAdminCard(group, cardId) {
 }
 
 
-// ---------- 主管送祝福／肯定訊息（send_recognition，migration 023） ----------
+// ---------- 主管送祝福／肯定訊息（send_recognition，migration 023／026） ----------
+// 從管理提醒送生日／週年祝福時帶 contextKey，送完該件從待處理移除；
+// 人事頁送肯定不帶 context，不影響生日／週年提醒。
 // 就地輸入框共用於管理提醒（生日／週年）與人事成員清單；
 // 草稿存在 state，重繪（renderAll）不會遺失輸入中內容。
 function recognitionComposerHtml(key) {
@@ -637,6 +639,7 @@ function bindRecognitionControls(container) {
           employeeId: button.dataset.employeeId,
           employeeName: button.dataset.employeeName,
           label: button.dataset.recognitionLabel,
+          contextKey: button.dataset.recognitionContextKey ?? null,
           message: button.dataset.recognitionTemplate ?? '',
           sending: false,
         };
@@ -666,6 +669,28 @@ function bindRecognitionControls(container) {
   });
 }
 
+// 祝福送出成功後，本地立即把該件從待處理移除並更新總數／徽章（不等重整）。
+function removeCelebrationReminder(contextKey) {
+  if (!contextKey) return 0;
+  const matches = (item) => (item.context_key
+    ?? `celebration:${item.employee_id}:${item.type}:${item.date}`) === contextKey;
+  let removed = 0;
+  if (state.adminReminders?.celebrations_upcoming) {
+    const before = state.adminReminders.celebrations_upcoming.length;
+    state.adminReminders.celebrations_upcoming =
+      state.adminReminders.celebrations_upcoming.filter((item) => !matches(item));
+    removed = before - state.adminReminders.celebrations_upcoming.length;
+    if (removed > 0 && typeof state.adminReminders.total === 'number') {
+      state.adminReminders.total = Math.max(0, state.adminReminders.total - removed);
+    }
+  }
+  if (state.celebrations?.upcoming) {
+    state.celebrations.upcoming =
+      state.celebrations.upcoming.filter((item) => !matches(item));
+  }
+  return removed;
+}
+
 async function sendRecognition() {
   const composer = state.recognitionComposer;
   if (!composer || composer.sending) return;
@@ -685,22 +710,34 @@ async function sendRecognition() {
   try {
     if (state.demo) {
       await new Promise((resolve) => setTimeout(resolve, 300));
+      const removedDemo = removeCelebrationReminder(composer.contextKey);
       state.recognitionComposer = null;
       renderAdminReminders();
       renderMembers();
-      setStatus(`示範模式：已模擬送給 ${composer.employeeName}，正式版會出現在他的首頁「主管的肯定」。`, 'success');
+      setStatus(`示範模式：已模擬送給 ${composer.employeeName}，正式版會出現在他的首頁「主管的肯定」${removedDemo ? '，該件已從待處理移除' : ''}。`, 'success');
       return;
     }
-    const { error } = await supabase.rpc('send_recognition', {
+    // 只有提醒送祝福才帶 p_context_key；人事送肯定不帶，舊簽名也可送。
+    const payload = {
       p_employee_id: composer.employeeId,
       p_message: message,
       p_kind: 'supervisor',
-    });
-    if (error) throw error;
+    };
+    if (composer.contextKey) payload.p_context_key = composer.contextKey;
+    const { error } = await supabase.rpc('send_recognition', payload);
+    if (error) {
+      // migration 026 未執行時不假裝已處理：保留草稿與提醒件，提示先更新。
+      if (composer.contextKey && (error.code === 'PGRST202'
+          || /send_recognition|p_context_key|schema cache/i.test(error.message ?? ''))) {
+        throw new Error('祝福尚未送出：系統尚未完成資料庫更新（migration 026），請先執行更新後再送，提醒件會保留。');
+      }
+      throw error;
+    }
+    const removed = removeCelebrationReminder(composer.contextKey);
     state.recognitionComposer = null;
     renderAdminReminders();
     renderMembers();
-    setStatus(`已送給 ${composer.employeeName}，他登入後在首頁「主管的肯定」看得到。`, 'success');
+    setStatus(`已送給 ${composer.employeeName}，他登入後在首頁「主管的肯定」看得到${removed ? '，該件已從待處理移除' : ''}。`, 'success');
   } catch (error) {
     // 失敗不假裝成功：保留輸入框與草稿，讓主管改完再送。
     composer.sending = false;
@@ -778,6 +815,7 @@ function renderAdminReminders() {
             data-employee-id="${escapeHtml(item.employee_id)}"
             data-employee-name="${escapeHtml(item.display_name)}"
             data-recognition-label="${escapeHtml(label)}"
+            data-recognition-context-key="${escapeHtml(item.context_key ?? key)}"
             data-recognition-template="${escapeHtml(template)}">送祝福</button>
         </div>
         ${recognitionComposerHtml(key)}
